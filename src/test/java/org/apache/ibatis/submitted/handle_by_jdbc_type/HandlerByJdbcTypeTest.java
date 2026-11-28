@@ -21,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 import java.io.Reader;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.Map;
 
 import org.apache.ibatis.BaseDataTest;
 import org.apache.ibatis.io.Resources;
@@ -72,6 +73,16 @@ class HandlerByJdbcTypeTest {
       Mapper mapper = sqlSession.getMapper(Mapper.class);
       BoolsBean bools = mapper.getBoolsDifferentColumnToSameProperty(1);
       assertTrue(bools.isB1());
+    }
+  }
+
+  @Test
+  void shouldUseDifferentTypeHandlerForDifferentColumn_Map() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      Mapper mapper = sqlSession.getMapper(Mapper.class);
+      Map<String, Object> map = mapper.getBoolsAsMap(1);
+      assertEquals(Boolean.TRUE, map.get("b1"));
+      assertEquals(Boolean.TRUE, map.get("b2"));
     }
   }
 
