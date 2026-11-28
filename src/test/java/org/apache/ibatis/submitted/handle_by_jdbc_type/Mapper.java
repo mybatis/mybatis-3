@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2022 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -14,6 +14,8 @@
  *    limitations under the License.
  */
 package org.apache.ibatis.submitted.handle_by_jdbc_type;
+
+import java.util.Map;
 
 import org.apache.ibatis.annotations.Result;
 import org.apache.ibatis.annotations.Select;
@@ -36,4 +38,8 @@ public interface Mapper {
 
   void insertBools(BoolsBean user);
 
+  @Result(column = "b1", property = "b1", javaType = boolean.class)
+  @Result(column = "b2", property = "b2", javaType = boolean.class)
+  @Select("select b1, b2 from bools where id = #{id}")
+  Map<String, Object> getBoolsAsMap(Integer id);
 }
