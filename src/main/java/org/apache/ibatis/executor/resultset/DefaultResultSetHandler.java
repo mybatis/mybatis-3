@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -598,7 +598,11 @@ public class DefaultResultSetHandler implements ResultSetHandler {
       TypeHandler<?> typeHandler = propertyMapping.getTypeHandler();
       if (typeHandler == null) {
         final String property = propertyMapping.getProperty();
-        final Type javaType = property == null ? null : metaResultObject.getGenericSetterType(property).getKey();
+        Type javaType = property == null ? null : metaResultObject.getGenericSetterType(property).getKey();
+        if (Object.class == javaType) {
+          // Use user-specified javaType if exists
+          javaType = propertyMapping.getJavaType();
+        }
         typeHandler = rsw.getTypeHandler(javaType, column);
         if (typeHandler == null) {
           throw new ExecutorException(
