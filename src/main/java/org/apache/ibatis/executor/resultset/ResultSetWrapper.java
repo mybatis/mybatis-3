@@ -108,12 +108,14 @@ public class ResultSetWrapper {
 
       Class<?> javaType = resolveClass(classNames.get(index));
       // continue to registry to fetch handler when jdbcType = other
-      if (k != null && !(k instanceof Class && ((Class<?>) k).isAssignableFrom(javaType))) {
+      if (k != null && javaType != null && !(k instanceof Class && ((Class<?>) k).isAssignableFrom(javaType))) {
         // Clearly incompatible
         return null;
       }
 
-      handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
+      if (javaType != null) {
+        handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
+      }
       if (handler == null) {
         handler = typeHandlerRegistry.getTypeHandler(jdbcType);
       }
