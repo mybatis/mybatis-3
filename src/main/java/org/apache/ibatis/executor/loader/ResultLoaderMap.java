@@ -205,8 +205,8 @@ public class ResultLoaderMap {
                   + "] because configuration does not contain statement [" + this.mappedStatement + "]");
         }
         if (ms.getSqlCommandType() != SqlCommandType.SELECT) {
-          throw new ExecutorException("Cannot lazy load property [" + this.property + "] of deserialized object ["
-              + userObject.getClass() + "] because statement [" + this.mappedStatement + "] is not a select statement");
+          throw new ExecutorException("Cannot lazy load property [" + this.property + "] because statement ["
+              + this.mappedStatement + "] is not a select statement");
         }
 
         this.metaResultObject = config.newMetaObject(userObject);
