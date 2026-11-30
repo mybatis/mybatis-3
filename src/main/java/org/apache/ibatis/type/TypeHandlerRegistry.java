@@ -516,31 +516,41 @@ public final class TypeHandlerRegistry {
 
   @SuppressWarnings("unchecked")
   public <T> TypeHandler<T> getInstance(Type javaType, Class<?> handlerClass) {
-    Constructor<?> c;
     try {
       if (javaType != null) {
+        // Try constructor with Type argument
         try {
-          c = handlerClass.getConstructor(Type.class);
-          return (TypeHandler<T>) c.newInstance(javaType);
+          return (TypeHandler<T>) handlerClass.getConstructor(Type.class).newInstance(javaType);
         } catch (NoSuchMethodException ignored) {
         }
-        if (javaType instanceof Class) {
+        // Try constructor with Class argument
+        Class<?> classArg = rawClass(javaType);
+        if (classArg != null) {
           try {
-            c = handlerClass.getConstructor(Class.class);
-            return (TypeHandler<T>) c.newInstance(javaType);
+            return (TypeHandler<T>) handlerClass.getConstructor(Class.class).newInstance(classArg);
           } catch (NoSuchMethodException ignored) {
           }
         }
       }
+      // Try no-arg constructor
       try {
-        c = handlerClass.getConstructor();
-        return (TypeHandler<T>) c.newInstance();
+        return (TypeHandler<T>) handlerClass.getConstructor().newInstance();
       } catch (NoSuchMethodException e) {
         throw new TypeException("Unable to find a usable constructor for " + handlerClass, e);
       }
     } catch (ReflectiveOperationException e) {
       throw new TypeException("Failed to invoke constructor for handler " + handlerClass, e);
     }
+  }
+
+  private static Class<?> rawClass(Type javaType) {
+    if (javaType instanceof Class) {
+      return (Class<?>) javaType;
+    }
+    if (javaType instanceof ParameterizedType) {
+      return (Class<?>) ((ParameterizedType) javaType).getRawType();
+    }
+    return null;
   }
 
   // scan
