@@ -42,8 +42,10 @@ class ClassConstructorTypeHandlerTest {
   @Test
   void classConstructorReceivesRawTypeOfParameterizedProperty() throws Exception {
     TypeHandlerRegistry registry = new TypeHandlerRegistry();
-    Type dataType = Credential.class.getDeclaredField("data").getGenericType();
-    Type tagsType = Credential.class.getDeclaredField("tags").getGenericType();
+    Type dataType = new TypeReference<Map<String, Object>>() {
+    }.getRawType();
+    Type tagsType = new TypeReference<List<String>>() {
+    }.getRawType();
 
     ClassOnlyJsonTypeHandler dataHandler = (ClassOnlyJsonTypeHandler) registry.getInstance(dataType,
         ClassOnlyJsonTypeHandler.class);
@@ -56,7 +58,8 @@ class ClassConstructorTypeHandlerTest {
 
   @Test
   void classConstructorIsPreferredOverNoArgConstructor() throws Exception {
-    Type dataType = Credential.class.getDeclaredField("data").getGenericType();
+    Type dataType = new TypeReference<Map<String, Object>>() {
+    }.getRawType();
     ClassOrNoArgTypeHandler handler = (ClassOrNoArgTypeHandler) new TypeHandlerRegistry().getInstance(dataType,
         ClassOrNoArgTypeHandler.class);
     assertSame(Map.class, handler.getJavaType());
@@ -64,7 +67,8 @@ class ClassConstructorTypeHandlerTest {
 
   @Test
   void typeConstructorStillReceivesTheFullParameterizedType() throws Exception {
-    Type metadataType = Credential.class.getDeclaredField("metadata").getGenericType();
+    Type metadataType = new TypeReference<Map<String, String>>() {
+    }.getRawType();
     TypeConstructorJsonTypeHandler handler = (TypeConstructorJsonTypeHandler) new TypeHandlerRegistry()
         .getInstance(metadataType, TypeConstructorJsonTypeHandler.class);
 
@@ -76,7 +80,8 @@ class ClassConstructorTypeHandlerTest {
 
   @Test
   void noArgConstructorIsUsedWhenClassConstructorIsAbsent() throws Exception {
-    Type dataType = Credential.class.getDeclaredField("data").getGenericType();
+    Type dataType = new TypeReference<Map<String, Object>>() {
+    }.getRawType();
     NoArgTypeHandler handler = (NoArgTypeHandler) new TypeHandlerRegistry().getInstance(dataType,
         NoArgTypeHandler.class);
     assertSame(Void.class, handler.getJavaType());
@@ -84,7 +89,8 @@ class ClassConstructorTypeHandlerTest {
 
   @Test
   void missingConstructorStillFails() throws Exception {
-    Type dataType = Credential.class.getDeclaredField("data").getGenericType();
+    Type dataType = new TypeReference<Map<String, Object>>() {
+    }.getRawType();
     TypeException exception = assertThrows(TypeException.class,
         () -> new TypeHandlerRegistry().getInstance(dataType, StringConstructorTypeHandler.class));
     assertInstanceOf(NoSuchMethodException.class, exception.getCause());
