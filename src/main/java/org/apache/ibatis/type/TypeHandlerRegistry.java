@@ -516,30 +516,25 @@ public final class TypeHandlerRegistry {
 
   @SuppressWarnings("unchecked")
   public <T> TypeHandler<T> getInstance(Type javaType, Class<?> handlerClass) {
-    Constructor<?> c;
     try {
       if (javaType != null) {
+        // Try constructor with Type argument
         try {
-          c = handlerClass.getConstructor(Type.class);
-          return (TypeHandler<T>) c.newInstance(javaType);
+          return (TypeHandler<T>) handlerClass.getConstructor(Type.class).newInstance(javaType);
         } catch (NoSuchMethodException ignored) {
-          // A handler may only accept the raw class.
         }
-        // gh-3917 A parameterized property such as Map<String, Object> is not a Class.
-        // Pass its raw type to a Class constructor, as 3.5.x did.
-        Class<?> classArgument = rawClass(javaType);
-        if (classArgument != null) {
+        // Try constructor with Class argument
+        Class<?> classArg = rawClass(javaType);
+        if (classArg != null) {
           try {
-            c = handlerClass.getConstructor(Class.class);
-            return (TypeHandler<T>) c.newInstance(classArgument);
+            return (TypeHandler<T>) handlerClass.getConstructor(Class.class).newInstance(classArg);
           } catch (NoSuchMethodException ignored) {
-            // Fall through to the no-arg constructor.
           }
         }
       }
+      // Try no-arg constructor
       try {
-        c = handlerClass.getConstructor();
-        return (TypeHandler<T>) c.newInstance();
+        return (TypeHandler<T>) handlerClass.getConstructor().newInstance();
       } catch (NoSuchMethodException e) {
         throw new TypeException("Unable to find a usable constructor for " + handlerClass, e);
       }
@@ -553,10 +548,7 @@ public final class TypeHandlerRegistry {
       return (Class<?>) javaType;
     }
     if (javaType instanceof ParameterizedType) {
-      Type rawType = ((ParameterizedType) javaType).getRawType();
-      if (rawType instanceof Class) {
-        return (Class<?>) rawType;
-      }
+      return (Class<?>) ((ParameterizedType) javaType).getRawType();
     }
     return null;
   }
