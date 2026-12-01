@@ -60,7 +60,7 @@ public class BlobByteObjectArrayTypeHandler extends BaseTypeHandler<Byte[]> {
     Byte[] value;
     try {
       value = ByteArrayUtils.convertToObjectArray(blob.getBytes(1, (int) blob.length()));
-    } catch (SQLException | RuntimeException e) {
+    } catch (SQLException | RuntimeException | Error e) {
       freeAfterFailure(blob, e);
       throw e;
     }
@@ -79,8 +79,10 @@ public class BlobByteObjectArrayTypeHandler extends BaseTypeHandler<Byte[]> {
   private void freeAfterFailure(Blob blob, Throwable failure) {
     try {
       free(blob);
-    } catch (SQLException e) {
-      failure.addSuppressed(e);
+    } catch (SQLException | RuntimeException | Error e) {
+      if (e != failure) {
+        failure.addSuppressed(e);
+      }
     }
   }
 }

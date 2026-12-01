@@ -61,7 +61,7 @@ public class ClobTypeHandler extends BaseTypeHandler<String> {
     String value;
     try {
       value = clob.getSubString(1, (int) clob.length());
-    } catch (SQLException | RuntimeException e) {
+    } catch (SQLException | RuntimeException | Error e) {
       freeAfterFailure(clob, e);
       throw e;
     }
@@ -80,8 +80,10 @@ public class ClobTypeHandler extends BaseTypeHandler<String> {
   private void freeAfterFailure(Clob clob, Throwable failure) {
     try {
       free(clob);
-    } catch (SQLException e) {
-      failure.addSuppressed(e);
+    } catch (SQLException | RuntimeException | Error e) {
+      if (e != failure) {
+        failure.addSuppressed(e);
+      }
     }
   }
 

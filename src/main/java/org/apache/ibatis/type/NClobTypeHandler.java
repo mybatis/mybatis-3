@@ -61,7 +61,7 @@ public class NClobTypeHandler extends BaseTypeHandler<String> {
     String value;
     try {
       value = nclob.getSubString(1, (int) nclob.length());
-    } catch (SQLException | RuntimeException e) {
+    } catch (SQLException | RuntimeException | Error e) {
       freeAfterFailure(nclob, e);
       throw e;
     }
@@ -80,8 +80,10 @@ public class NClobTypeHandler extends BaseTypeHandler<String> {
   private void freeAfterFailure(NClob nclob, Throwable failure) {
     try {
       free(nclob);
-    } catch (SQLException e) {
-      failure.addSuppressed(e);
+    } catch (SQLException | RuntimeException | Error e) {
+      if (e != failure) {
+        failure.addSuppressed(e);
+      }
     }
   }
 
