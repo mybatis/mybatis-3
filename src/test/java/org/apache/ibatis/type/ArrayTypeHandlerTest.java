@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 import java.sql.Array;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Types;
 
 import org.apache.ibatis.executor.result.ResultMapException;
@@ -318,6 +319,99 @@ class ArrayTypeHandlerTest extends BaseTypeHandlerTest {
 
     NoClassDefFoundError e = assertThrows(NoClassDefFoundError.class, () -> TYPE_HANDLER.getResult(rs, "column"));
     assertSame(extractFailure, e);
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeOnSuccessfulBinding() throws Exception {
+    Array array = stubArrayCreatedForBinding();
+    doThrow(new SQLFeatureNotSupportedException()).when(array).free();
+
+    TYPE_HANDLER.setParameter(ps, 1, new Object[] { "Hello World" }, JdbcType.ARRAY);
+    verify(ps).setArray(1, array);
+    verify(array).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeOnSuccessfulExtractionByName() throws Exception {
+    when(rs.getArray("column")).thenReturn(mockArray);
+    when(mockArray.getArray()).thenReturn(new String[] { "a", "b" });
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    assertArrayEquals(new String[] { "a", "b" }, (String[]) TYPE_HANDLER.getResult(rs, "column"));
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeOnSuccessfulExtractionByIndex() throws Exception {
+    when(rs.getArray(1)).thenReturn(mockArray);
+    when(mockArray.getArray()).thenReturn(new String[] { "a", "b" });
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    assertArrayEquals(new String[] { "a", "b" }, (String[]) TYPE_HANDLER.getResult(rs, 1));
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeOnSuccessfulExtractionFromCallable() throws Exception {
+    when(cs.getArray(1)).thenReturn(mockArray);
+    when(mockArray.getArray()).thenReturn(new String[] { "a", "b" });
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    assertArrayEquals(new String[] { "a", "b" }, (String[]) TYPE_HANDLER.getResult(cs, 1));
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldNotSuppressUnsupportedFreeAfterBindingFailure() throws Exception {
+    Array array = stubArrayCreatedForBinding();
+    SQLException bindFailure = new SQLException("setArray failed");
+    doThrow(bindFailure).when(ps).setArray(1, array);
+    doThrow(new SQLFeatureNotSupportedException()).when(array).free();
+
+    TypeException e = assertThrows(TypeException.class,
+        () -> TYPE_HANDLER.setParameter(ps, 1, new Object[] { "Hello World" }, JdbcType.ARRAY));
+    verifyBindingFailureIsPrimary(e, bindFailure);
+    assertEquals(0, bindFailure.getSuppressed().length);
+    verify(array).free();
+  }
+
+  @Test
+  void shouldNotSuppressUnsupportedFreeAfterExtractionFailureByName() throws Exception {
+    when(rs.getArray("column")).thenReturn(mockArray);
+    SQLException extractFailure = new SQLException("getArray failed");
+    when(mockArray.getArray()).thenThrow(extractFailure);
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    ResultMapException e = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(extractFailure, e.getCause());
+    assertEquals(0, extractFailure.getSuppressed().length);
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldNotSuppressUnsupportedFreeAfterExtractionFailureByIndex() throws Exception {
+    when(rs.getArray(1)).thenReturn(mockArray);
+    SQLException extractFailure = new SQLException("getArray failed");
+    when(mockArray.getArray()).thenThrow(extractFailure);
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    ResultMapException e = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, 1));
+    assertSame(extractFailure, e.getCause());
+    assertEquals(0, extractFailure.getSuppressed().length);
+    verify(mockArray).free();
+  }
+
+  @Test
+  void shouldNotSuppressUnsupportedFreeAfterExtractionFailureFromCallable() throws Exception {
+    when(cs.getArray(1)).thenReturn(mockArray);
+    SQLException extractFailure = new SQLException("getArray failed");
+    when(mockArray.getArray()).thenThrow(extractFailure);
+    doThrow(new SQLFeatureNotSupportedException()).when(mockArray).free();
+
+    ResultMapException e = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(cs, 1));
+    assertSame(extractFailure, e.getCause());
+    assertEquals(0, extractFailure.getSuppressed().length);
     verify(mockArray).free();
   }
 

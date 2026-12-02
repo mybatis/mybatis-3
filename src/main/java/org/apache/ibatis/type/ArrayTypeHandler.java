@@ -23,6 +23,7 @@ import java.sql.CallableStatement;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -97,8 +98,8 @@ public class ArrayTypeHandler extends BaseTypeHandler<Object> {
         freeAfterFailure(array, e);
         throw e;
       }
-      // When binding succeeded, keep propagating a cleanup failure as before.
-      array.free();
+      // Other cleanup failures still propagate after successful binding.
+      free(array);
     }
   }
 
@@ -133,18 +134,26 @@ public class ArrayTypeHandler extends BaseTypeHandler<Object> {
       freeAfterFailure(array, e);
       throw e;
     }
-    // When the extraction succeeded, keep propagating a cleanup failure as before.
-    array.free();
+    // Other cleanup failures still propagate after successful extraction.
+    free(array);
     return result;
   }
 
+  private static void free(Array array) throws SQLException {
+    try {
+      array.free();
+    } catch (SQLFeatureNotSupportedException ignored) {
+      // Some JDBC drivers do not support freeing arrays.
+    }
+  }
+
   /**
-   * Frees an array after a failure without hiding that failure; a cleanup failure (of any kind, including an Error) is
-   * reported as suppressed, unless it is the failure that triggered the cleanup.
+   * Frees an array after a failure without hiding that failure. Unsupported cleanup is ignored; other cleanup failures
+   * are reported as suppressed unless they are the failure that triggered the cleanup.
    */
   private static void freeAfterFailure(Array array, Throwable failure) {
     try {
-      array.free();
+      free(array);
     } catch (SQLException | RuntimeException | Error e) {
       if (e != failure) {
         failure.addSuppressed(e);
