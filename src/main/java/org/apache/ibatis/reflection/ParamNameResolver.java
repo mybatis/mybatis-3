@@ -200,12 +200,10 @@ public class ParamNameResolver {
       if (type instanceof ParameterizedType) {
         ParameterizedType parameterizedType = (ParameterizedType) type;
         Type[] typeArgs = parameterizedType.getActualTypeArguments();
-        if (parameterizedType.getRawType() instanceof Class) {
-          Class<?> rawType = (Class<?>) parameterizedType.getRawType();
+        Class<?> rawType = (Class<?>) parameterizedType.getRawType();
+        if (Map.class.isAssignableFrom(rawType) && typeArgs.length > 1) {
           // Indexed access on a map refers to a value, not a key.
-          if (Map.class.isAssignableFrom(rawType) && typeArgs.length > 1) {
-            return typeArgs[1];
-          }
+          return typeArgs[1];
         }
         return typeArgs[0];
       } else if (type instanceof Class && ((Class<?>) type).isArray()) {
