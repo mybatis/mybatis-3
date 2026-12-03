@@ -349,11 +349,7 @@ public class PooledDataSource implements DataSource {
           PooledConnection conn = state.activeConnections.remove(i - 1);
           conn.invalidate();
 
-          Connection realConn = conn.getRealConnection();
-          if (!realConn.getAutoCommit()) {
-            realConn.rollback();
-          }
-          realConn.close();
+          closePhysicalConnection(conn.getRealConnection());
         } catch (Exception e) {
           // ignore
         }
@@ -363,11 +359,7 @@ public class PooledDataSource implements DataSource {
           PooledConnection conn = state.idleConnections.remove(i - 1);
           conn.invalidate();
 
-          Connection realConn = conn.getRealConnection();
-          if (!realConn.getAutoCommit()) {
-            realConn.rollback();
-          }
-          realConn.close();
+          closePhysicalConnection(conn.getRealConnection());
         } catch (Exception e) {
           // ignore
         }
@@ -377,6 +369,16 @@ public class PooledDataSource implements DataSource {
     }
     if (log.isDebugEnabled()) {
       log.debug("PooledDataSource forcefully closed/removed all connections.");
+    }
+  }
+
+  private static void closePhysicalConnection(Connection connection) throws SQLException {
+    try {
+      if (!connection.getAutoCommit()) {
+        connection.rollback();
+      }
+    } finally {
+      connection.close();
     }
   }
 
