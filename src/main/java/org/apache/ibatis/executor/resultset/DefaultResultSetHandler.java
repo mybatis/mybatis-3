@@ -621,8 +621,17 @@ public class DefaultResultSetHandler implements ResultSetHandler {
         getColumnPrefix(parentColumnPrefix, propertyMapping));
     ResultSetWrapper nestedRsw = new ResultSetWrapper(rsw.getResultSet().getObject(column, ResultSet.class),
         configuration);
-    List<Object> results = new ArrayList<>();
-    handleResultSet(nestedRsw, nestedResultMap, results, null);
+    final List<Object> results = new ArrayList<>();
+    try {
+      // A nested cursor belongs to the row being mapped, so its rows must be materialized even when a custom
+      // ResultHandler is handling the parent result set.
+      DefaultResultHandler resultHandler = new DefaultResultHandler(objectFactory);
+      handleRowValues(nestedRsw, nestedResultMap, resultHandler, rowBounds, null);
+      results.add(resultHandler.getResultList());
+    } finally {
+      // issue #228 (close resultSets)
+      closeResultSet(nestedRsw.getResultSet());
+    }
     return results;
   }
 

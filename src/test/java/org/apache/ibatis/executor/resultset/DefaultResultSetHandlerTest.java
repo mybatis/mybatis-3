@@ -43,6 +43,7 @@ import org.apache.ibatis.mapping.SqlCommandType;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.ResultHandler;
 import org.apache.ibatis.session.RowBounds;
+import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.TypeHandler;
 import org.apache.ibatis.type.TypeHandlerRegistry;
 import org.junit.jupiter.api.Assertions;
@@ -123,6 +124,68 @@ class DefaultResultSetHandlerTest {
     Assertions.assertTrue(e.getMessage().contains("mapping: " + resultMapping.toString()));
   }
 
+  @Test
+  void shouldMaterializeNestedCursorWhenResultHandlerIsProvided() throws Exception {
+    final Configuration config = new Configuration();
+    final ResultMap bookMap = new ResultMap.Builder(config, "bookMap", Book.class,
+        List.of(new ResultMapping.Builder(config, "id", "id", Integer.class).build(),
+            new ResultMapping.Builder(config, "name", "name", String.class).build())).build();
+    config.addResultMap(bookMap);
+    final ResultMap authorMap = new ResultMap.Builder(config, "authorMap", Author.class,
+        List.of(new ResultMapping.Builder(config, "id", "id", Integer.class).build(),
+            new ResultMapping.Builder(config, "books", "books", List.class).jdbcType(JdbcType.CURSOR)
+                .nestedResultMapId("bookMap").build())).build();
+    config.addResultMap(authorMap);
+    final MappedStatement ms = new MappedStatement.Builder(config, "selectAuthors",
+        new StaticSqlSource(config, "select id, books from authors"), SqlCommandType.SELECT)
+            .resultMaps(List.of(authorMap)).build();
+
+    final ResultSet nestedRs = mock(ResultSet.class);
+    final ResultSetMetaData nestedRsmd = mock(ResultSetMetaData.class);
+    when(nestedRs.getMetaData()).thenReturn(nestedRsmd);
+    when(nestedRs.getType()).thenReturn(ResultSet.TYPE_FORWARD_ONLY);
+    when(nestedRs.next()).thenReturn(true).thenReturn(true).thenReturn(false);
+    when(nestedRs.getInt("id")).thenReturn(1).thenReturn(2);
+    when(nestedRs.getString("name")).thenReturn("C#").thenReturn("Java");
+    when(nestedRsmd.getColumnCount()).thenReturn(2);
+    when(nestedRsmd.getColumnLabel(1)).thenReturn("id");
+    when(nestedRsmd.getColumnType(1)).thenReturn(Types.INTEGER);
+    when(nestedRsmd.getColumnClassName(1)).thenReturn(Integer.class.getName());
+    when(nestedRsmd.getColumnLabel(2)).thenReturn("name");
+    when(nestedRsmd.getColumnType(2)).thenReturn(Types.VARCHAR);
+    when(nestedRsmd.getColumnClassName(2)).thenReturn(String.class.getName());
+
+    when(rs.getMetaData()).thenReturn(rsmd);
+    when(rs.getType()).thenReturn(ResultSet.TYPE_FORWARD_ONLY);
+    when(rs.next()).thenReturn(true).thenReturn(false);
+    when(rs.getInt("id")).thenReturn(1);
+    when(rs.getObject("books", ResultSet.class)).thenReturn(nestedRs);
+    when(rsmd.getColumnCount()).thenReturn(2);
+    when(rsmd.getColumnLabel(1)).thenReturn("id");
+    when(rsmd.getColumnType(1)).thenReturn(Types.INTEGER);
+    when(rsmd.getColumnClassName(1)).thenReturn(Integer.class.getName());
+    when(rsmd.getColumnLabel(2)).thenReturn("books");
+    when(rsmd.getColumnType(2)).thenReturn(Types.REF_CURSOR);
+    when(rsmd.getColumnClassName(2)).thenReturn(ResultSet.class.getName());
+
+    final List<Object> handledResults = new ArrayList<>();
+    final ResultHandler<Object> resultHandler = resultContext -> handledResults.add(resultContext.getResultObject());
+    final DefaultResultSetHandler handler = new DefaultResultSetHandler(null/* executor */, ms,
+        null/* parameterHandler */, resultHandler, null/* boundSql */, RowBounds.DEFAULT);
+
+    when(stmt.getResultSet()).thenReturn(rs);
+    handler.handleResultSets(stmt);
+
+    assertEquals(1, handledResults.size());
+    final Author author = (Author) handledResults.get(0);
+    assertEquals(1, author.getId());
+    assertEquals(2, author.getBooks().size());
+    assertEquals(1, author.getBooks().get(0).getId());
+    assertEquals("C#", author.getBooks().get(0).getName());
+    assertEquals(2, author.getBooks().get(1).getId());
+    assertEquals("Java", author.getBooks().get(1).getName());
+  }
+
   MappedStatement getMappedStatement() {
     final Configuration config = new Configuration();
     final TypeHandlerRegistry registry = config.getTypeHandlerRegistry();
@@ -139,6 +202,50 @@ class DefaultResultSetHandlerTest {
             }).build());
           }
         }).build();
+  }
+
+  public static class Author {
+
+    private Integer id;
+    private List<Book> books;
+
+    public Integer getId() {
+      return id;
+    }
+
+    public void setId(Integer id) {
+      this.id = id;
+    }
+
+    public List<Book> getBooks() {
+      return books;
+    }
+
+    public void setBooks(List<Book> books) {
+      this.books = books;
+    }
+  }
+
+  public static class Book {
+
+    private Integer id;
+    private String name;
+
+    public Integer getId() {
+      return id;
+    }
+
+    public void setId(Integer id) {
+      this.id = id;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public void setName(String name) {
+      this.name = name;
+    }
   }
 
 }
