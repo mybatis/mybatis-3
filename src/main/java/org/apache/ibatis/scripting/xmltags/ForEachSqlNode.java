@@ -15,6 +15,8 @@
  */
 package org.apache.ibatis.scripting.xmltags;
 
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,13 +71,15 @@ public class ForEachSqlNode implements SqlNode {
     Map<String, Object> bindings = context.getBindings();
     final Iterable<?> iterable = evaluator.evaluateIterable(collectionExpression, bindings,
         Optional.ofNullable(nullable).orElseGet(configuration::isNullableOnForEach));
-    if (iterable == null || !iterable.iterator().hasNext()) {
+    final Iterator<?> iterator = iterable == null ? Collections.emptyIterator() : iterable.iterator();
+    if (!iterator.hasNext()) {
       return true;
     }
     boolean first = true;
     applyOpen(context);
     int i = 0;
-    for (Object o : iterable) {
+    do {
+      Object o = iterator.next();
       DynamicContext scopedContext;
       if (first || separator == null) {
         scopedContext = new PrefixedContext(context, "");
@@ -97,7 +101,7 @@ public class ForEachSqlNode implements SqlNode {
         first = !((PrefixedContext) scopedContext).isPrefixApplied();
       }
       i++;
-    }
+    } while (iterator.hasNext());
     applyClose(context);
     return true;
   }
