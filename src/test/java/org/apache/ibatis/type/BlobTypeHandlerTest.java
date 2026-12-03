@@ -16,13 +16,20 @@
 package org.apache.ibatis.type;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 
 import java.io.InputStream;
 import java.sql.Blob;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 
+import org.apache.ibatis.executor.result.ResultMapException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -48,6 +55,7 @@ class BlobTypeHandlerTest extends BaseTypeHandlerTest {
     when(blob.length()).thenReturn(3L);
     when(blob.getBytes(1, 3)).thenReturn(new byte[] { 1, 2, 3 });
     assertArrayEquals(new byte[] { 1, 2, 3 }, TYPE_HANDLER.getResult(rs, "column"));
+    verify(blob).free();
   }
 
   @Override
@@ -64,6 +72,7 @@ class BlobTypeHandlerTest extends BaseTypeHandlerTest {
     when(blob.length()).thenReturn(3L);
     when(blob.getBytes(1, 3)).thenReturn(new byte[] { 1, 2, 3 });
     assertArrayEquals(new byte[] { 1, 2, 3 }, TYPE_HANDLER.getResult(rs, 1));
+    verify(blob).free();
   }
 
   @Override
@@ -80,6 +89,7 @@ class BlobTypeHandlerTest extends BaseTypeHandlerTest {
     when(blob.length()).thenReturn(3L);
     when(blob.getBytes(1, 3)).thenReturn(new byte[] { 1, 2, 3 });
     assertArrayEquals(new byte[] { 1, 2, 3 }, TYPE_HANDLER.getResult(cs, 1));
+    verify(blob).free();
   }
 
   @Override
@@ -87,6 +97,126 @@ class BlobTypeHandlerTest extends BaseTypeHandlerTest {
   public void shouldGetResultNullFromCallableStatement() throws Exception {
     when(cs.getBlob(1)).thenReturn(null);
     assertNull(TYPE_HANDLER.getResult(cs, 1));
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFree() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    when(blob.getBytes(1, 3)).thenReturn(new byte[] { 1, 2, 3 });
+    doThrow(new SQLFeatureNotSupportedException()).when(blob).free();
+    assertArrayEquals(new byte[] { 1, 2, 3 }, TYPE_HANDLER.getResult(rs, "column"));
+  }
+
+  @Test
+  void shouldPropagateFreeFailureAfterSuccessfulRead() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    when(blob.getBytes(1, 3)).thenReturn(new byte[] { 1, 2, 3 });
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(freeFailure, actual.getCause());
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeAlsoFails() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+
+  @Test
+  void shouldFreeResourceWhenReadFailsWithError() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    NoClassDefFoundError readFailure = new NoClassDefFoundError("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    NoClassDefFoundError actual = assertThrows(NoClassDefFoundError.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual);
+    verify(blob).free();
+  }
+
+  @Test
+  void shouldPreserveReadErrorWhenFreeAlsoFails() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    NoClassDefFoundError readFailure = new NoClassDefFoundError("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(blob).free();
+    NoClassDefFoundError actual = assertThrows(NoClassDefFoundError.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual);
+    assertEquals(1, actual.getSuppressed().length);
+    assertSame(freeFailure, actual.getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeFailsWithRuntimeException() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    RuntimeException freeFailure = new RuntimeException("free failed");
+    doThrow(freeFailure).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeFailsWithError() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    NoClassDefFoundError freeFailure = new NoClassDefFoundError("free failed");
+    doThrow(freeFailure).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldNotSelfSuppressWhenFreeFailsWithSameException() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    SQLException failure = new SQLException("read and free failed");
+    when(blob.getBytes(1, 3)).thenThrow(failure);
+    doThrow(failure).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(failure, actual.getCause());
+    assertEquals(0, actual.getCause().getSuppressed().length);
+  }
+
+  @Test
+  void shouldFreeResourceWhenReadFailsWithRuntimeException() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    RuntimeException readFailure = new RuntimeException("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    verify(blob).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeWhenReadFails() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    when(blob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(blob.getBytes(1, 3)).thenThrow(readFailure);
+    doThrow(new SQLFeatureNotSupportedException()).when(blob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertEquals(0, actual.getCause().getSuppressed().length);
   }
 
 }
