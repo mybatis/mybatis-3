@@ -226,8 +226,19 @@ public class UnpooledDataSource implements DataSource {
   private Connection doGetConnection(Properties properties) throws SQLException {
     initializeDriver();
     Connection connection = DriverManager.getConnection(url, properties);
-    configureConnection(connection);
-    return connection;
+    try {
+      configureConnection(connection);
+      return connection;
+    } catch (Throwable setupFailure) {
+      try {
+        connection.close();
+      } catch (Throwable closeFailure) {
+        if (closeFailure != setupFailure) {
+          setupFailure.addSuppressed(closeFailure);
+        }
+      }
+      throw setupFailure;
+    }
   }
 
   private void initializeDriver() throws SQLException {

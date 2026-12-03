@@ -15,19 +15,66 @@
  */
 package org.apache.ibatis.datasource.unpooled;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Enumeration;
 
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 class UnpooledDataSourceTest {
+
+  @Test
+  void shouldCloseConnectionWhenConfigurationFails() throws Exception {
+    String url = "jdbc:h2:mem:failedConnectionSetup";
+    UnpooledDataSource dataSource = new UnpooledDataSource("org.h2.Driver", url, "sa", "");
+    try (Connection observer = dataSource.getConnection(); Statement statement = observer.createStatement()) {
+      dataSource.setDefaultTransactionIsolationLevel(-1);
+      assertThrows(SQLException.class, dataSource::getConnection);
+      try (ResultSet sessions = statement.executeQuery("select count(*) from information_schema.sessions")) {
+        sessions.next();
+        assertEquals(1, sessions.getInt(1));
+      }
+    }
+  }
+
+  @Test
+  void shouldPreserveConfigurationFailureWhenCloseFails() throws Exception {
+    String url = "jdbc:mybatis:failedClose";
+    Driver driver = mock(Driver.class);
+    Connection connection = mock(Connection.class);
+    SQLException setupFailure = new SQLException("setup");
+    SQLException closeFailure = new SQLException("close");
+    when(driver.connect(eq(url), any())).thenReturn(connection);
+    doThrow(setupFailure).when(connection).setTransactionIsolation(Connection.TRANSACTION_SERIALIZABLE);
+    doThrow(closeFailure).when(connection).close();
+    UnpooledDataSource dataSource = new UnpooledDataSource("org.h2.Driver", url, null, null);
+    dataSource.setDefaultTransactionIsolationLevel(Connection.TRANSACTION_SERIALIZABLE);
+    DriverManager.registerDriver(driver);
+    try {
+      assertSame(setupFailure, assertThrows(SQLException.class, dataSource::getConnection));
+      assertArrayEquals(new Throwable[] { closeFailure }, setupFailure.getSuppressed());
+    } finally {
+      DriverManager.deregisterDriver(driver);
+    }
+  }
 
   @Test
   void shouldNotRegisterTheSameDriverMultipleTimes() throws Exception {
