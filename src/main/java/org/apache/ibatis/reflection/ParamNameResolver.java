@@ -108,7 +108,7 @@ public class ParamNameResolver {
       useParamMap = true;
     }
     if (names.size() == 1) {
-      Type soleParamType = actualParamTypes[0];
+      Type soleParamType = actualParamTypes[names.firstKey()];
       if (soleParamType instanceof GenericArrayType) {
         typeMap.put("array", soleParamType);
       } else {
@@ -186,10 +186,16 @@ public class ParamNameResolver {
 
     if (type == null && unindexed.startsWith(GENERIC_NAME_PREFIX)) {
       try {
-        Integer paramIndex = Integer.valueOf(unindexed.substring(GENERIC_NAME_PREFIX.length())) - 1;
-        unindexed = names.get(paramIndex);
-        if (unindexed != null) {
-          type = typeMap.get(unindexed);
+        int paramIndex = Integer.parseInt(unindexed.substring(GENERIC_NAME_PREFIX.length())) - 1;
+        // 'paramN' is positional; its position may differ from the declaration index when the
+        // method has special parameters (i.e. RowBounds or ResultHandler).
+        int i = 0;
+        for (String paramName : names.values()) {
+          if (i == paramIndex) {
+            type = typeMap.get(paramName);
+            break;
+          }
+          i++;
         }
       } catch (NumberFormatException e) {
         // user mistake
