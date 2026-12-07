@@ -115,7 +115,9 @@ public class SerializedCache implements Cache {
 
     @Override
     protected Class<?> resolveClass(ObjectStreamClass desc) throws ClassNotFoundException {
-      return Resources.classForName(desc.getName());
+      // resolveClass() runs before the ObjectInputFilter of this stream is consulted, so the class named in
+      // the stream must not be initialized here.
+      return Resources.classForName(desc.getName(), false);
     }
 
   }

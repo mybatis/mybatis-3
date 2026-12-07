@@ -329,6 +329,25 @@ public class Resources {
     return classLoaderWrapper.classForName(className);
   }
 
+  /**
+   * Loads a class, optionally without initializing it
+   *
+   * @param className
+   *          - the class to fetch
+   * @param initialize
+   *          - whether the class must be initialized
+   *
+   * @return The loaded class
+   *
+   * @throws ClassNotFoundException
+   *           If the class cannot be found (duh!)
+   *
+   * @since 3.6.1
+   */
+  public static Class<?> classForName(String className, boolean initialize) throws ClassNotFoundException {
+    return classLoaderWrapper.classForName(className, initialize);
+  }
+
   public static Charset getCharset() {
     return charset;
   }
