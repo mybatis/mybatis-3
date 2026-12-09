@@ -202,7 +202,7 @@ class TypeHandlerRegistryTest {
     assertSame(DateOnlyTypeHandler.INSTANCE, typeHandlerRegistry.getTypeHandler(MyDate.class, JdbcType.DATE));
 
     NoopTypeHandler<MyDate> myDateTypeHandler = new NoopTypeHandler<>();
-    typeHandlerRegistry.register(MyDate.class, JdbcType.DATE, myDateTypeHandler);
+    typeHandlerRegistry.register((Type) MyDate.class, JdbcType.DATE, myDateTypeHandler);
 
     assertSame(myDateTypeHandler, typeHandlerRegistry.getTypeHandler(MyDate.class, JdbcType.DATE));
     // JDBC types that are not overridden for the subclass are still inherited.
