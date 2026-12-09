@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -66,6 +66,20 @@ public interface LocallySpecifiedHandlerMapper {
       ", #{user.strings,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.CsvTypeHandler}",
       ", #{user.integers,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.CsvTypeHandler}", ")" })
   void insertUserWithParam(@Param("user") User user);
+
+  @Insert("""
+      <script>
+      insert into users (id, strvalue, intvalue, datevalue, datevalue2, strings, integers) values (
+        #{user.id},
+        #{user.strvalue,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.TypeAwareTypeHandler},
+        #{user.intvalue,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.TypeAwareTypeHandler},
+        #{user.datevalue,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.TypeAwareTypeHandler},
+        #{user.datevalue2},
+        #{user.strings,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.CsvTypeHandler},
+        #{user.integers,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.CsvTypeHandler}
+      )
+      </script>""")
+  void insertUserWithParam_Script(@Param("user") User user);
 
   @Insert({ "insert into users (id, strvalue, intvalue, datevalue, datevalue2, strings, integers) values (#{id} ",
       ", #{strvalue,typeHandler=org.apache.ibatis.submitted.typebasedtypehandlerresolution.TypeAwareTypeHandler}",

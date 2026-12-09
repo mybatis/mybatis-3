@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -79,6 +79,10 @@ public class DefaultParameterHandler implements ParameterHandler {
     this.typeHandlerRegistry = mappedStatement.getConfiguration().getTypeHandlerRegistry();
     this.parameterObject = parameterObject;
     this.boundSql = boundSql;
+
+    if (configuration.isIgnoreParameterMetaData()) {
+      paramMetaData = NULL_PARAM_METADATA;
+    }
   }
 
   @Override
@@ -104,6 +108,9 @@ public class DefaultParameterHandler implements ParameterHandler {
           TypeHandler typeHandler = parameterMapping.getTypeHandler();
           if (parameterMapping.hasValue()) {
             value = parameterMapping.getValue();
+            if (value == null && typeHandler == null) {
+              typeHandler = typeHandlerRegistry.getTypeHandler(parameterMapping.getJavaType(), actualJdbcType);
+            }
           } else if (boundSql.hasAdditionalParameter(propertyName)) { // issue #448 ask first for additional params
             value = boundSql.getAdditionalParameter(propertyName);
           } else if (parameterObject == null) {
@@ -117,7 +124,7 @@ public class DefaultParameterHandler implements ParameterHandler {
             } else {
               paramMetaObject = getParamMetaObject();
               value = paramMetaObject.getValue(propertyName);
-              if (typeHandler == null && value != null) {
+              if (typeHandler == null) {
                 if (paramNameResolver != null && ParamMap.class.equals(parameterClass)) {
                   Type actualParamType = paramNameResolver.getType(propertyName);
                   if (actualParamType instanceof Class) {
@@ -158,10 +165,16 @@ public class DefaultParameterHandler implements ParameterHandler {
               typeHandler = ObjectTypeHandler.INSTANCE;
             }
           } else if (typeHandler == null) {
+            final Class<?> valueClass = value.getClass();
             if (propertyGenericType == null) {
-              propertyGenericType = value.getClass();
+              propertyGenericType = valueClass;
+            } else {
+              typeHandler = typeHandlerRegistry.getTypeHandler(propertyGenericType, actualJdbcType, null);
             }
-            typeHandler = typeHandlerRegistry.getTypeHandler(propertyGenericType, actualJdbcType, null);
+            if (typeHandler == null) {
+              // The declared type may be too generic (e.g. Object), so try the runtime type
+              typeHandler = typeHandlerRegistry.getTypeHandler(valueClass, actualJdbcType, null);
+            }
           }
           if (typeHandler == null) {
             typeHandler = typeHandlerRegistry.getTypeHandler(actualJdbcType);
