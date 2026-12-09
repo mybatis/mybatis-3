@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.ObjectTypeHandler;
 import org.apache.ibatis.type.TypeHandler;
 import org.apache.ibatis.type.TypeHandlerRegistry;
+import org.gaul.modernizer_maven_annotations.SuppressModernizer;
 
 /**
  * @author Iwao AVE!
@@ -69,8 +71,11 @@ public class ResultSetWrapper {
     return this.columnNames;
   }
 
+  @SuppressModernizer
   public List<String> getClassNames() {
-    return List.copyOf(classNames);
+    // gh-699: getColumnClassName() may return null and the nulls must keep their column positions.
+    // List.copyOf() rejects null elements, so return a null-tolerant unmodifiable view instead.
+    return Collections.unmodifiableList(classNames);
   }
 
   public List<JdbcType> getJdbcTypes() {
