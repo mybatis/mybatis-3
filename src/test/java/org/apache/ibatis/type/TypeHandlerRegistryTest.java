@@ -228,7 +228,7 @@ class TypeHandlerRegistryTest {
     assertSame(DateOnlyTypeHandler.INSTANCE, typeHandlerRegistry.getTypeHandler(MyDateSibling.class, JdbcType.DATE));
 
     NoopTypeHandler<MyDate> myDateTypeHandler = new NoopTypeHandler<>();
-    typeHandlerRegistry.register(MyDate.class, JdbcType.DATE, myDateTypeHandler);
+    typeHandlerRegistry.register((Type) MyDate.class, JdbcType.DATE, myDateTypeHandler);
 
     assertSame(myDateTypeHandler, typeHandlerRegistry.getTypeHandler(MyDate.class, JdbcType.DATE));
     assertSame(DateOnlyTypeHandler.INSTANCE, typeHandlerRegistry.getTypeHandler(MyDateSibling.class, JdbcType.DATE));
@@ -243,7 +243,7 @@ class TypeHandlerRegistryTest {
 
     // Without a preceding lookup, the handler for the subclass is registered in its own map.
     NoopTypeHandler<MyDate> myDateTypeHandler = new NoopTypeHandler<>();
-    typeHandlerRegistry.register(MyDate.class, JdbcType.DATE, myDateTypeHandler);
+    typeHandlerRegistry.register((Type) MyDate.class, JdbcType.DATE, myDateTypeHandler);
 
     assertSame(myDateTypeHandler, typeHandlerRegistry.getTypeHandler(MyDate.class, JdbcType.DATE));
     assertSame(DateOnlyTypeHandler.INSTANCE, typeHandlerRegistry.getTypeHandler(Date.class, JdbcType.DATE));
