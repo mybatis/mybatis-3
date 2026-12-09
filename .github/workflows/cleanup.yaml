@@ -15,7 +15,7 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - uses: Mattraks/delete-workflow-runs@0cf693bc9909e5e867ee8f27b813224ba862939c # v2
+      - uses: Mattraks/delete-workflow-runs@c732c95b191c298ce24f13aedb218cddf75a2d88 # v2
         with:
           keep_minimum_runs: 0
           repository: ${{ github.repository }}
