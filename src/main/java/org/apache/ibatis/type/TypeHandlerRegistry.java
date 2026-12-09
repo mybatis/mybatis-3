@@ -332,7 +332,7 @@ public final class TypeHandlerRegistry {
   private Map<JdbcType, TypeHandler<?>> getJdbcHandlerMap(Type type) {
     Map<JdbcType, TypeHandler<?>> jdbcHandlerMap = typeHandlerMap.get(type);
     if (jdbcHandlerMap != null) {
-      return NULL_TYPE_HANDLER_MAP.equals(jdbcHandlerMap) ? null : jdbcHandlerMap;
+      return NULL_TYPE_HANDLER_MAP == jdbcHandlerMap ? null : jdbcHandlerMap;
     }
     if (type instanceof Class) {
       Class<?> clazz = (Class<?>) type;
@@ -351,8 +351,7 @@ public final class TypeHandlerRegistry {
     }
     Map<JdbcType, TypeHandler<?>> jdbcHandlerMap = typeHandlerMap.get(superclass);
     if (jdbcHandlerMap != null) {
-      // The inherited map is cached for the subclass, whose registrations must not change the superclass.
-      return NULL_TYPE_HANDLER_MAP.equals(jdbcHandlerMap) ? null : new HashMap<>(jdbcHandlerMap);
+      return NULL_TYPE_HANDLER_MAP == jdbcHandlerMap ? null : new HashMap<>(jdbcHandlerMap);
     }
     return getJdbcHandlerMapForSuperclass(superclass);
   }
