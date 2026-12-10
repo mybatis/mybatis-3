@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.ibatis.cache.Cache;
 import org.apache.ibatis.logging.Log;
@@ -38,17 +40,21 @@ import org.apache.ibatis.logging.LogFactory;
 public class TransactionalCache implements Cache {
 
   private static final Log log = LogFactory.getLog(TransactionalCache.class);
+  // Cache instances are shared across sessions; weak keys avoid retaining retired caches.
+  private static final Map<Cache, AtomicLong> CLEAR_COUNTS = new WeakHashMap<>();
 
   private final Cache delegate;
   private boolean clearOnCommit;
   private final Map<Object, Object> entriesToAddOnCommit;
   private final Set<Object> entriesMissedInCache;
+  private final Map<Object, Long> entriesReadAt;
 
   public TransactionalCache(Cache delegate) {
     this.delegate = delegate;
     this.clearOnCommit = false;
     this.entriesToAddOnCommit = new HashMap<>();
     this.entriesMissedInCache = new HashSet<>();
+    this.entriesReadAt = new HashMap<>();
   }
 
   @Override
@@ -64,6 +70,7 @@ public class TransactionalCache implements Cache {
   @Override
   public Object getObject(Object key) {
     // issue #116
+    markRead(key);
     Object object = delegate.getObject(key);
     if (object == null) {
       entriesMissedInCache.add(key);
@@ -77,6 +84,7 @@ public class TransactionalCache implements Cache {
 
   @Override
   public void putObject(Object key, Object object) {
+    markRead(key);
     entriesToAddOnCommit.put(key, object);
   }
 
@@ -92,10 +100,14 @@ public class TransactionalCache implements Cache {
   }
 
   public void commit() {
-    if (clearOnCommit) {
-      delegate.clear();
+    AtomicLong clears = clears();
+    synchronized (clears) {
+      if (clearOnCommit) {
+        delegate.clear();
+        clears.incrementAndGet();
+      }
+      flushPendingEntries(clears.get());
     }
-    flushPendingEntries();
     reset();
   }
 
@@ -108,16 +120,42 @@ public class TransactionalCache implements Cache {
     clearOnCommit = false;
     entriesToAddOnCommit.clear();
     entriesMissedInCache.clear();
+    entriesReadAt.clear();
   }
 
-  private void flushPendingEntries() {
+  private void flushPendingEntries(long clearCount) {
     for (Map.Entry<Object, Object> entry : entriesToAddOnCommit.entrySet()) {
-      delegate.putObject(entry.getKey(), entry.getValue());
+      if (wasReadBeforeClear(entry.getKey(), clearCount)) {
+        if (delegate instanceof BlockingCache && entriesMissedInCache.contains(entry.getKey())) {
+          delegate.putObject(entry.getKey(), null);
+        }
+      } else {
+        delegate.putObject(entry.getKey(), entry.getValue());
+      }
     }
     for (Object entry : entriesMissedInCache) {
-      if (!entriesToAddOnCommit.containsKey(entry)) {
+      if (!entriesToAddOnCommit.containsKey(entry)
+          && (!wasReadBeforeClear(entry, clearCount) || delegate instanceof BlockingCache)) {
         delegate.putObject(entry, null);
       }
+    }
+  }
+
+  private boolean wasReadBeforeClear(Object key, long clearCount) {
+    Long readAt = entriesReadAt.get(key);
+    return readAt != null && readAt != clearCount;
+  }
+
+  private void markRead(Object key) {
+    Long readAt = entriesReadAt.get(key);
+    if (clearOnCommit || readAt == null) {
+      entriesReadAt.put(key, clears().get() + (clearOnCommit ? 1 : 0));
+    }
+  }
+
+  private AtomicLong clears() {
+    synchronized (CLEAR_COUNTS) {
+      return CLEAR_COUNTS.computeIfAbsent(delegate, cache -> new AtomicLong());
     }
   }
 
