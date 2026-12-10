@@ -71,10 +71,9 @@ public class ResultSetWrapper {
     return this.columnNames;
   }
 
+  // gh-699: List.copyOf() is NG because classNames could contain null.
   @SuppressModernizer
   public List<String> getClassNames() {
-    // gh-699: getColumnClassName() may return null and the nulls must keep their column positions.
-    // List.copyOf() rejects null elements, so return a null-tolerant unmodifiable view instead.
     return Collections.unmodifiableList(classNames);
   }
 
