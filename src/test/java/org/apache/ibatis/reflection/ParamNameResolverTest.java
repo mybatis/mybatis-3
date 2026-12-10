@@ -24,6 +24,7 @@ import java.util.Map;
 
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.session.Configuration;
+import org.apache.ibatis.session.RowBounds;
 import org.junit.jupiter.api.Test;
 
 class ParamNameResolverTest {
@@ -34,6 +35,8 @@ class ParamNameResolverTest {
     void m2(List<String> p) {}
     void m3(Integer[] p) {}
     void m4(@Param("m") Map<String, Integer> m) {}
+    void m5(RowBounds rowBounds, List<String> p) {}
+    void m6(@Param("a") Integer a, RowBounds rowBounds, @Param("b") String b) {}
   }
   // @formatter:on
 
@@ -75,5 +78,30 @@ class ParamNameResolverTest {
     assertEquals(Map.class, ((ParameterizedType) resolver.getType("m")).getRawType());
     assertEquals(Integer.class, resolver.getType("m[key]"));
     assertEquals(Integer.class, resolver.getType("param1[key]"));
+  }
+
+  // #3769: the sole non-special parameter follows a special parameter (RowBounds), so its type must
+  // be read from its declaration index rather than index 0.
+  @Test
+  void testGetTypeSoleParamAfterSpecialParameter() throws Exception {
+    Class<?> clazz = A.class;
+    Method method = clazz.getDeclaredMethod("m5", RowBounds.class, List.class);
+    ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
+    assertEquals(List.class, ((ParameterizedType) resolver.getType("p")).getRawType());
+    assertEquals(String.class, resolver.getType("p[0]"));
+    assertEquals(List.class, ((ParameterizedType) resolver.getType("collection")).getRawType());
+    assertEquals(List.class, ((ParameterizedType) resolver.getType("list")).getRawType());
+    assertEquals(String.class, resolver.getType("list[0]"));
+  }
+
+  // #3769: a special parameter (RowBounds) between regular parameters shifts declaration indices, so
+  // 'paramN' must be resolved positionally over the actual parameters.
+  @Test
+  void testGetTypeGenericNameAfterSpecialParameter() throws Exception {
+    Class<?> clazz = A.class;
+    Method method = clazz.getDeclaredMethod("m6", Integer.class, RowBounds.class, String.class);
+    ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
+    assertEquals(Integer.class, resolver.getType("param1"));
+    assertEquals(String.class, resolver.getType("param2"));
   }
 }

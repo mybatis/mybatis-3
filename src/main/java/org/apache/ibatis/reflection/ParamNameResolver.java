@@ -108,7 +108,9 @@ public class ParamNameResolver {
       useParamMap = true;
     }
     if (names.size() == 1) {
-      Type soleParamType = actualParamTypes[0];
+      // Use the declaration index of the sole non-special parameter. It is not necessarily 0 when
+      // the method has special parameters (i.e. RowBounds or ResultHandler) preceding it.
+      Type soleParamType = actualParamTypes[names.firstKey()];
       if (soleParamType instanceof GenericArrayType) {
         typeMap.put("array", soleParamType);
       } else {
@@ -186,10 +188,18 @@ public class ParamNameResolver {
 
     if (type == null && unindexed.startsWith(GENERIC_NAME_PREFIX)) {
       try {
-        Integer paramIndex = Integer.valueOf(unindexed.substring(GENERIC_NAME_PREFIX.length())) - 1;
-        unindexed = names.get(paramIndex);
-        if (unindexed != null) {
-          type = typeMap.get(unindexed);
+        int paramIndex = Integer.parseInt(unindexed.substring(GENERIC_NAME_PREFIX.length())) - 1;
+        // 'paramN' is positional over the actual (non-special) parameters, so it must be resolved by
+        // position in 'names' rather than by declaration index. These differ when the method has
+        // special parameters (i.e. RowBounds or ResultHandler) that shift the declaration indices.
+        if (paramIndex >= 0 && paramIndex < names.size()) {
+          int i = 0;
+          for (String paramName : names.values()) {
+            if (i++ == paramIndex) {
+              type = typeMap.get(paramName);
+              break;
+            }
+          }
         }
       } catch (NumberFormatException e) {
         // user mistake
