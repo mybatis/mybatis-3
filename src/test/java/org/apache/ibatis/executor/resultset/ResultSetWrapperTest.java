@@ -37,6 +37,12 @@ class ResultSetWrapperTest {
     assertThat(rsw.getTypeHandler(Object.class, "col")).isInstanceOf(StringTypeHandler.class);
   }
 
+  @Test
+  void shouldReturnColumnClassNamesWhenAColumnClassNameIsNull() throws Exception {
+    ResultSetWrapper rsw = createResultSetWrapper(Types.VARCHAR, null);
+    assertThat(rsw.getClassNames()).hasSize(1).containsNull();
+  }
+
   private ResultSetWrapper createResultSetWrapper(int columnType, String columnClassName) throws SQLException {
     ResultSet rs = mock(ResultSet.class);
     ResultSetMetaData rsmd = mock(ResultSetMetaData.class);
