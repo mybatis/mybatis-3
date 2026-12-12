@@ -35,4 +35,7 @@ public interface Mapper {
   User2 selectUserIdAndUserNameUnderscore(Integer id);
 
   Task selectTask(Integer id);
+
+  @Select("select name, id from users where id = #{id}")
+  Users.User selectPrivateConstructorUser(Integer id);
 }
