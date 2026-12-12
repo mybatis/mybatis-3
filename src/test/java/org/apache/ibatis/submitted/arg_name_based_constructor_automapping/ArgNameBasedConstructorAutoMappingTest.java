@@ -126,6 +126,17 @@ class ArgNameBasedConstructorAutoMappingTest {
   }
 
   @Test
+  void shouldIgnoreSyntheticConstructors() {
+    // This test requires -parameters compiler option
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      Mapper mapper = sqlSession.getMapper(Mapper.class);
+      Users.User user = mapper.selectPrivateConstructorUser(1);
+      assertEquals(Integer.valueOf(1), user.getId());
+      assertEquals("User1", user.getName());
+    }
+  }
+
+  @Test
   void shouldApplyColumnPrefix() {
     sqlSessionFactory.getConfiguration().setMapUnderscoreToCamelCase(true);
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
