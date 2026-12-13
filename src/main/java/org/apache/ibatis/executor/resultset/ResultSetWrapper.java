@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -34,6 +35,7 @@ import org.apache.ibatis.type.JdbcType;
 import org.apache.ibatis.type.ObjectTypeHandler;
 import org.apache.ibatis.type.TypeHandler;
 import org.apache.ibatis.type.TypeHandlerRegistry;
+import org.gaul.modernizer_maven_annotations.SuppressModernizer;
 
 /**
  * @author Iwao AVE!
@@ -69,8 +71,10 @@ public class ResultSetWrapper {
     return this.columnNames;
   }
 
+  // gh-699: List.copyOf() is NG because classNames could contain null.
+  @SuppressModernizer
   public List<String> getClassNames() {
-    return List.copyOf(classNames);
+    return Collections.unmodifiableList(classNames);
   }
 
   public List<JdbcType> getJdbcTypes() {
@@ -94,32 +98,34 @@ public class ResultSetWrapper {
    * @return the type handler
    */
   public TypeHandler<?> getTypeHandler(Type propertyType, String columnName) {
-    return typeHandlerMap.computeIfAbsent(columnName, k -> new HashMap<>()).computeIfAbsent(propertyType, k -> {
-      int index = getColumnIndex(columnName);
-      if (index == -1) {
-        return ObjectTypeHandler.INSTANCE;
-      }
+    return typeHandlerMap.computeIfAbsent(columnName, colName -> new HashMap<>()).computeIfAbsent(propertyType,
+        propType -> {
+          int index = getColumnIndex(columnName);
+          if (index == -1) {
+            return ObjectTypeHandler.INSTANCE;
+          }
 
-      JdbcType jdbcType = jdbcTypes.get(index);
-      TypeHandler<?> handler = typeHandlerRegistry.getTypeHandler(k, jdbcType, null);
-      if (handler != null) {
-        return handler;
-      }
+          JdbcType jdbcType = jdbcTypes.get(index);
+          TypeHandler<?> handler = typeHandlerRegistry.getTypeHandler(propType, jdbcType, null);
+          if (handler != null) {
+            return handler;
+          }
 
-      Class<?> javaType = resolveClass(classNames.get(index));
-      if (javaType != null && !(k instanceof Class && ((Class<?>) k).isAssignableFrom(javaType))) {
-        // Clearly incompatible
-        return null;
-      }
+          Class<?> javaType = resolveClass(classNames.get(index));
+          if (propType != null && javaType != null
+              && !(propType instanceof Class && ((Class<?>) propType).isAssignableFrom(javaType))) {
+            // Clearly incompatible
+            return null;
+          }
 
-      if (javaType != null) {
-        handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
-      }
-      if (handler == null) {
-        handler = typeHandlerRegistry.getTypeHandler(jdbcType);
-      }
-      return handler == null ? ObjectTypeHandler.INSTANCE : handler;
-    });
+          if (javaType != null) {
+            handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
+          }
+          if (handler == null) {
+            handler = typeHandlerRegistry.getTypeHandler(jdbcType);
+          }
+          return handler == null ? ObjectTypeHandler.INSTANCE : handler;
+        });
   }
 
   static Class<?> resolveClass(String className) {

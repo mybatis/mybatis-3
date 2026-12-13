@@ -93,7 +93,7 @@ class CursorOomTest {
       List<Cursor<?>> cursorList = getCursors(sqlSession);
 
       // expect that either reference to the cursor itselfis gone or cursor does not contains all the fetched data
-      // the most preferrable way will be not to cache data, when the row is already processed (see commented
+      // the most preferable way will be not to cache data, when the row is already processed (see commented
       // line above)
       Assertions
           .assertTrue(cursorList.isEmpty() || getNestedResultObjects((Cursor<User>) cursorList.get(0)).size() <= 2);
