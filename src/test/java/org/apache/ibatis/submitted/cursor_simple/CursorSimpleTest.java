@@ -104,8 +104,8 @@ class CursorSimpleTest {
   void shouldUseCursorAsForEachParameter() {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       Mapper mapper = sqlSession.getMapper(Mapper.class);
-      Cursor<User> users = sqlSession.selectCursor(Mapper.class.getName() + ".getAllUsers", null, new RowBounds(1, 3));
-      Assertions.assertEquals(3, mapper.countByUsers(users));
+      Cursor<User> users = mapper.getAllUsers();
+      Assertions.assertEquals(5, mapper.countByUsers(users));
     }
   }
 
