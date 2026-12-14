@@ -21,7 +21,6 @@ import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,17 +50,30 @@ public class ParamNameResolver {
   private final boolean useActualParamName;
 
   /**
-   * The key is the index and the value is the name of the parameter.<br />
-   * The name is obtained from {@link Param} if specified. When {@link Param} is not specified, the parameter index is
-   * used. Note that this index could be different from the actual index when the method has special parameters (i.e.
-   * {@link RowBounds} or {@link ResultHandler}).
+   * Indices of method parameters excluding special parameters (i.e. {@link RowBounds} or {@link ResultHandler}).
    * <ul>
-   * <li>aMethod(@Param("M") int a, @Param("N") int b) -&gt; {{0, "M"}, {1, "N"}}</li>
-   * <li>aMethod(int a, int b) -&gt; {{0, "0"}, {1, "1"}}</li>
-   * <li>aMethod(int a, RowBounds rb, int b) -&gt; {{0, "0"}, {2, "1"}}</li>
+   * <li>aMethod(@Param("M") int a, @Param("N") int b) -&gt; [0, 1]</li>
+   * <li>aMethod(int a, int b) -&gt; [0, 1]</li>
+   * <li>aMethod(int a, RowBounds rb, int b) -&gt; [0, 2]</li>
    * </ul>
    */
-  private final SortedMap<Integer, String> names;
+  private final List<Integer> paramIndices;
+  /**
+   * Names of method parameters excluding special parameters (i.e. {@link RowBounds} or {@link ResultHandler}).<br>
+   * The name is obtained from {@link Param} annotation if specified.<br>
+   * When {@link Param} annotation is not specified and the {@code useActualParamName} is enabled (default), the
+   * parameter name is obtained from the class file. If {@code -parameters} compiler flag is on, it will be the actual
+   * parameter name; otherwise, it will be 'argX' where X is the index.<br>
+   * If {@code useActualParamName} is disabled, the index number is used as the name. Note that this index could be
+   * different from the actual index when the method has special parameters.
+   * <ul>
+   * <li>aMethod(@Param("M") int a, @Param("N") int b) -&gt; ["M", "N"]</li>
+   * <li>aMethod(int a, int b) -&gt; ["a", "b"], ["arg0", "arg1"] or ["0", "1"]</li>
+   * <li>aMethod(int a, RowBounds rb, int b) -&gt; ["a", "b"], ["arg0", "arg2"] or ["0", "1"]</li>
+   * </ul>
+   */
+  private final List<String> paramNames;
+
   private final Map<String, Type> typeMap = new HashMap<>();
 
   private boolean hasParamAnnotation;
@@ -103,12 +115,15 @@ public class ParamNameResolver {
       map.put(paramIndex, name);
       typeMap.put(name, actualParamTypes[paramIndex]);
     }
-    names = Collections.unmodifiableSortedMap(map);
-    if (names.size() > 1) {
+
+    paramIndices = List.copyOf(map.keySet());
+    paramNames = List.copyOf(map.values());
+
+    if (paramNames.size() > 1) {
       useParamMap = true;
     }
-    if (names.size() == 1) {
-      Type soleParamType = actualParamTypes[0];
+    if (paramNames.size() == 1) {
+      Type soleParamType = actualParamTypes[paramIndices.get(0)];
       if (soleParamType instanceof GenericArrayType) {
         typeMap.put("array", soleParamType);
       } else {
@@ -142,7 +157,7 @@ public class ParamNameResolver {
    * @return the names
    */
   public String[] getNames() {
-    return names.values().toArray(new String[0]);
+    return paramNames.toArray(new String[0]);
   }
 
   /**
@@ -155,25 +170,26 @@ public class ParamNameResolver {
    * @return the named params
    */
   public Object getNamedParams(Object[] args) {
-    final int paramCount = names.size();
+    final int paramCount = paramNames.size();
     if (args == null || paramCount == 0) {
       return null;
     }
     if (!hasParamAnnotation && paramCount == 1) {
-      Object value = args[names.firstKey()];
-      return wrapToMapIfCollection(value, useActualParamName ? names.get(names.firstKey()) : null);
+      Object value = args[paramIndices.get(0)];
+      return wrapToMapIfCollection(value, useActualParamName ? paramNames.get(0) : null);
     } else {
       final Map<String, Object> param = new ParamMap<>();
-      int i = 0;
-      for (Map.Entry<Integer, String> entry : names.entrySet()) {
-        param.put(entry.getValue(), args[entry.getKey()]);
+      int num = 0;
+      for (int i = 0; i < paramNames.size(); i++) {
+        Integer idx = paramIndices.get(i);
+        param.put(paramNames.get(i), args[idx]);
         // add generic param names (param1, param2, ...)
-        final String genericParamName = i < 10 ? GENERIC_NAME_CACHE[i] : GENERIC_NAME_PREFIX + (i + 1);
+        final String genericParamName = num < 10 ? GENERIC_NAME_CACHE[num] : GENERIC_NAME_PREFIX + (num + 1);
         // ensure not to overwrite parameter named with @Param
-        if (!names.containsValue(genericParamName)) {
-          param.put(genericParamName, args[entry.getKey()]);
+        if (!paramNames.contains(genericParamName)) {
+          param.put(genericParamName, args[idx]);
         }
-        i++;
+        num++;
       }
       return param;
     }
@@ -187,7 +203,7 @@ public class ParamNameResolver {
     if (type == null && unindexed.startsWith(GENERIC_NAME_PREFIX)) {
       try {
         Integer paramIndex = Integer.valueOf(unindexed.substring(GENERIC_NAME_PREFIX.length())) - 1;
-        unindexed = names.get(paramIndex);
+        unindexed = paramNames.get(paramIndex);
         if (unindexed != null) {
           type = typeMap.get(unindexed);
         }
