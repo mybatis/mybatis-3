@@ -24,4 +24,5 @@ insert into worker (id, name, blood_type) values
 (1, 'Worker1', null),
 (4, 'Worker4', 1),
 (5, 'Worker5', 1),
-(6, 'Worker6', 1);
+(6, 'Worker6', 1),
+(7, 'Worker7', 1);

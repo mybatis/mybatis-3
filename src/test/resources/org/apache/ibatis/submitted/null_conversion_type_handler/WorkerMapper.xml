@@ -20,6 +20,14 @@
 <mapper
   namespace="org.apache.ibatis.submitted.null_conversion_type_handler.WorkerMapper">
 
+  <update id="updateBloodTypeListXml">
+    update worker
+    set blood_type = #{bloodTypes}
+    <where>
+      <if test="id != null">id = #{id}</if>
+    </where>
+  </update>
+
   <update id="updateBloodTypeXml">
     update worker set blood_type = #{bloodType} where id = #{id}
   </update>

@@ -15,6 +15,8 @@
  */
 package org.apache.ibatis.submitted.null_conversion_type_handler;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -39,6 +41,8 @@ public interface WorkerMapper {
   void updateBloodTypeDynamic(Worker user);
 
   void updateBloodTypeDynamicXml(@Param("id") Integer id, @Param("bloodType") BloodType bloodType);
+
+  void updateBloodTypeListXml(@Param("id") Integer id, @Param("bloodTypes") List<BloodType> bloodTypes);
 
   void updateBloodTypeXml(@Param("id") Integer id, @Param("bloodType") BloodType bloodType);
 

@@ -103,6 +103,16 @@ class NullConversionTypeHanddlerTest {
   }
 
   @Test
+  void shouldConvertNullOfParameterizedParameterOnDynamicUpdateWithMultipleParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
+      mapper.updateBloodTypeListXml(7, null);
+      // verify
+      assertEquals(99, mapper.selectBloodTypeValue(7));
+    }
+  }
+
+  @Test
   void shouldConvertNullOnSelect() {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
