@@ -57,6 +57,21 @@ class ClassConstructorTypeHandlerTest {
   }
 
   @Test
+  void registeredClassConstructorHandlerReceivesRawTypeOfParameterizedHandlerType() {
+    TypeHandlerRegistry registry = new TypeHandlerRegistry();
+    Type dataType = new TypeReference<Map<String, Object>>() {
+    }.getRawType();
+
+    // The handler implements TypeHandler<Map<String, Object>>, so registering it without an explicit javaType
+    // registers a smart handler for the parameterized type.
+    registry.register(ClassOnlyMapTypeHandler.class);
+
+    ClassOnlyMapTypeHandler handler = assertInstanceOf(ClassOnlyMapTypeHandler.class,
+        registry.getTypeHandler(dataType));
+    assertSame(Map.class, handler.getJavaType());
+  }
+
+  @Test
   void classConstructorIsPreferredOverNoArgConstructor() throws Exception {
     Type dataType = new TypeReference<Map<String, Object>>() {
     }.getRawType();
@@ -218,6 +233,38 @@ class ClassConstructorTypeHandlerTest {
 
     @Override
     public Object getResult(CallableStatement cs, int columnIndex) throws SQLException {
+      return null;
+    }
+  }
+
+  public static class ClassOnlyMapTypeHandler implements TypeHandler<Map<String, Object>> {
+    private final Class<?> javaType;
+
+    public ClassOnlyMapTypeHandler(Class<?> javaType) {
+      this.javaType = javaType;
+    }
+
+    public Class<?> getJavaType() {
+      return javaType;
+    }
+
+    @Override
+    public void setParameter(PreparedStatement ps, int i, Map<String, Object> parameter, JdbcType jdbcType)
+        throws SQLException {
+    }
+
+    @Override
+    public Map<String, Object> getResult(ResultSet rs, String columnName) throws SQLException {
+      return null;
+    }
+
+    @Override
+    public Map<String, Object> getResult(ResultSet rs, int columnIndex) throws SQLException {
+      return null;
+    }
+
+    @Override
+    public Map<String, Object> getResult(CallableStatement cs, int columnIndex) throws SQLException {
       return null;
     }
   }

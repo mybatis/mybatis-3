@@ -321,7 +321,12 @@ public final class TypeHandlerRegistry {
     }
 
     try {
-      TypeHandler<?> typeHandler = (TypeHandler<?>) candidate.newInstance(type);
+      TypeHandler<?> typeHandler;
+      if (Class.class.equals(candidate.getParameterTypes()[0])) {
+        typeHandler = (TypeHandler<?>) candidate.newInstance(rawClass(type));
+      } else {
+        typeHandler = (TypeHandler<?>) candidate.newInstance(type);
+      }
       register(type, jdbcType, typeHandler);
       return typeHandler;
     } catch (ReflectiveOperationException e) {
