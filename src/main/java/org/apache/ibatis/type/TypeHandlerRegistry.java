@@ -320,11 +320,18 @@ public final class TypeHandlerRegistry {
       return null;
     }
 
-    // Reuse the same constructor selection as getInstance() so that a Class constructor receives
-    // the raw type when a parameterized type is resolved.
-    TypeHandler<?> typeHandler = getInstance(type, candidate.getDeclaringClass());
-    register(type, jdbcType, typeHandler);
-    return typeHandler;
+    try {
+      TypeHandler<?> typeHandler;
+      if (Class.class.equals(candidate.getParameterTypes()[0])) {
+        typeHandler = (TypeHandler<?>) candidate.newInstance(rawClass(type));
+      } else {
+        typeHandler = (TypeHandler<?>) candidate.newInstance(type);
+      }
+      register(type, jdbcType, typeHandler);
+      return typeHandler;
+    } catch (ReflectiveOperationException e) {
+      throw new TypeException("Failed to invoke constructor " + candidate.toString(), e);
+    }
   }
 
   private Map<JdbcType, TypeHandler<?>> getJdbcHandlerMap(Type type) {
