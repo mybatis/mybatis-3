@@ -55,7 +55,7 @@ class ParentChildTest {
       Assertions.assertEquals(2, firstParent.getChilds().size());
       Parent secondParent = parents.get(1);
       Assertions.assertEquals("Juan", secondParent.getName());
-      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is inyected
+      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is injected
     }
   }
 
@@ -71,7 +71,7 @@ class ParentChildTest {
       Assertions.assertEquals(2, firstParent.getChilds().size());
       Parent secondParent = parents.get(1);
       Assertions.assertEquals("Juan", secondParent.getName());
-      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is inyected
+      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is injected
     }
   }
 

@@ -99,6 +99,33 @@ class DefaultResultSetHandlerTest {
   }
 
   @Test
+  void shouldUseConstructorAutomappingWhenColumnClassNameIsNull() throws Exception {
+    final Configuration config = new Configuration();
+    final MappedStatement ms = new MappedStatement.Builder(config, "testSelect",
+        new StaticSqlSource(config, "some select statement"), SqlCommandType.SELECT)
+            .resultMaps(List.of(new ResultMap.Builder(config, "testMap", ImmutableValue.class, List.of()).build()))
+            .build();
+
+    final DefaultResultSetHandler resultSetHandler = new DefaultResultSetHandler(null/* executor */, ms,
+        null/* parameterHandler */, null/* resultHandler */, null/* boundSql */, new RowBounds());
+
+    when(stmt.getResultSet()).thenReturn(rs);
+    when(rs.getMetaData()).thenReturn(rsmd);
+    when(rs.getType()).thenReturn(ResultSet.TYPE_FORWARD_ONLY);
+    when(rs.next()).thenReturn(true).thenReturn(false);
+    when(rs.getInt("id")).thenReturn(42);
+    when(rsmd.getColumnCount()).thenReturn(1);
+    when(rsmd.getColumnLabel(1)).thenReturn("id");
+    when(rsmd.getColumnType(1)).thenReturn(Types.INTEGER);
+    // gh-699: some drivers return null from ResultSetMetaData#getColumnClassName()
+    when(rsmd.getColumnClassName(1)).thenReturn(null);
+
+    final List<Object> results = resultSetHandler.handleResultSets(stmt);
+    assertEquals(1, results.size());
+    assertEquals(42, ((ImmutableValue) results.get(0)).id);
+  }
+
+  @Test
   void shouldThrowExceptionWithColumnName() throws Exception {
     final MappedStatement ms = getMappedStatement();
     final RowBounds rowBounds = new RowBounds(0, 100);
@@ -121,6 +148,14 @@ class DefaultResultSetHandlerTest {
             null/* constructorArgTypes */, null/* constructorArgs */, null/* columnPrefix */, false,
             /* useCollectionConstructorInjection */ null/* parentRowKey */));
     Assertions.assertTrue(e.getMessage().contains("mapping: " + resultMapping.toString()));
+  }
+
+  static class ImmutableValue {
+    private final int id;
+
+    ImmutableValue(int id) {
+      this.id = id;
+    }
   }
 
   MappedStatement getMappedStatement() {
