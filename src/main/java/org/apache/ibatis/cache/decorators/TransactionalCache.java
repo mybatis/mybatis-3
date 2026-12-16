@@ -96,6 +96,7 @@ public class TransactionalCache implements Cache {
   @Override
   public void clear() {
     clearOnCommit = true;
+    entriesReadAt.clear();
     entriesToAddOnCommit.clear();
   }
 
@@ -147,8 +148,7 @@ public class TransactionalCache implements Cache {
   }
 
   private void markRead(Object key) {
-    Long readAt = entriesReadAt.get(key);
-    if (clearOnCommit || readAt == null) {
+    if (!entriesReadAt.containsKey(key)) {
       entriesReadAt.put(key, clears().get() + (clearOnCommit ? 1 : 0));
     }
   }

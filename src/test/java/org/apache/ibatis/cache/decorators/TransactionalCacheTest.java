@@ -73,4 +73,40 @@ class TransactionalCacheTest {
 
     assertEquals("fresh", cache.getObject("key"));
   }
+
+  @Test
+  void shouldDiscardResultIfCacheIsClearedDuringQueryAfterLocalClear() {
+    PerpetualCache cache = new PerpetualCache("test");
+    TransactionalCache reader = new TransactionalCache(cache);
+    TransactionalCache writer = new TransactionalCache(cache);
+
+    reader.clear();
+    assertNull(reader.getObject("key"));
+    // Another transaction commits between the cache miss and buffering the query result.
+    writer.clear();
+    writer.commit();
+    reader.putObject("key", "stale");
+    reader.commit();
+
+    assertNull(cache.getObject("key"));
+  }
+
+  @Test
+  void shouldNotRefreshReadGenerationOnRepeatedMissAfterLocalClear() {
+    PerpetualCache cache = new PerpetualCache("test");
+    TransactionalCache reader = new TransactionalCache(cache);
+    TransactionalCache writer = new TransactionalCache(cache);
+
+    reader.clear();
+    assertNull(reader.getObject("key"));
+    reader.putObject("key", "stale");
+    writer.clear();
+    writer.commit();
+    // The session-local cache can still supply the first result on a second query.
+    assertNull(reader.getObject("key"));
+    reader.putObject("key", "stale");
+    reader.commit();
+
+    assertNull(cache.getObject("key"));
+  }
 }
