@@ -16,6 +16,7 @@
 package org.apache.ibatis.submitted.cursor_simple;
 
 import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.cursor.Cursor;
 import org.apache.ibatis.session.RowBounds;
@@ -23,6 +24,10 @@ import org.apache.ibatis.session.RowBounds;
 public interface Mapper {
 
   Cursor<User> getAllUsers();
+
+  @Select({ "<script>select count(*) from users where id in",
+      "<foreach collection='users' item='user' open='(' separator=',' close=')'>#{user.id}</foreach></script>" })
+  int countByUsers(@Param("users") Iterable<User> users);
 
   // @formatter:off
   @Select({
