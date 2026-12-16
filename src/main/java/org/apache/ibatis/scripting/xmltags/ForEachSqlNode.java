@@ -15,6 +15,7 @@
  */
 package org.apache.ibatis.scripting.xmltags;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -116,19 +117,20 @@ public class ForEachSqlNode implements SqlNode {
 
   private void applyOpen(DynamicContext context) {
     if (open != null) {
-      context.appendSql(open);
+      context.appendSql(context.parseParam(open));
     }
   }
 
   private void applyClose(DynamicContext context) {
     if (close != null) {
-      context.appendSql(close);
+      context.appendSql(context.parseParam(close));
     }
   }
 
   private class PrefixedContext extends DynamicContext {
     private final DynamicContext delegate;
     private final String prefix;
+    private final int mappingsMark;
     private boolean prefixApplied;
 
     public PrefixedContext(DynamicContext delegate, String prefix) {
@@ -137,6 +139,7 @@ public class ForEachSqlNode implements SqlNode {
       this.delegate = delegate;
       this.prefix = prefix;
       this.prefixApplied = false;
+      this.mappingsMark = delegate.getParameterMappings().size();
       this.bindings.putAll(delegate.getBindings());
     }
 
@@ -147,7 +150,12 @@ public class ForEachSqlNode implements SqlNode {
     @Override
     public void appendSql(String sql) {
       if (!prefixApplied && sql != null && sql.trim().length() > 0) {
-        delegate.appendSql(prefix);
+        List<ParameterMapping> mappings = delegate.getParameterMappings();
+        int beforeSeparator = mappings.size();
+        delegate.appendSql(delegate.parseParam(prefix));
+        // The separator is rendered in front of the content that triggered it, so its parameter mappings have to
+        // precede the ones the content has already collected.
+        Collections.rotate(mappings.subList(mappingsMark, mappings.size()), mappings.size() - beforeSeparator);
         prefixApplied = true;
       }
       delegate.appendSql(sql);
