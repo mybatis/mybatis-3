@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.ibatis.domain.blog.Blog;
 import org.apache.ibatis.domain.misc.RichType;
 import org.apache.ibatis.domain.misc.generics.GenericConcrete;
 import org.junit.jupiter.api.Test;
@@ -131,6 +132,17 @@ class MetaClassTest {
     MetaClass meta = MetaClass.forClass(RichType.class, reflectorFactory);
     assertEquals(5, meta.getGetterNames().length);
     assertEquals(5, meta.getSetterNames().length);
+  }
+
+  @Test
+  void shouldResolveElementTypeOfGenericCollectionForSetter() {
+    ReflectorFactory reflectorFactory = new DefaultReflectorFactory();
+    MetaClass meta = MetaClass.forClass(Blog.class, reflectorFactory);
+    assertTrue(meta.hasGetter("posts[0].subject"));
+    assertTrue(meta.hasSetter("posts[0].subject"));
+    assertEquals(String.class, meta.getGetterType("posts[0].subject"));
+    assertEquals(String.class, meta.getSetterType("posts[0].subject"));
+    assertEquals(String.class, meta.getGenericSetterType("posts[0].subject").getValue());
   }
 
   @Test
