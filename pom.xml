@@ -468,24 +468,6 @@
         <excludedGroups>RequireIllegalAccess</excludedGroups>
       </properties>
     </profile>
-    <profile>
-      <id>17</id>
-      <activation>
-        <jdk>[17,)</jdk>
-      </activation>
-      <properties>
-        <derby.version>10.16.1.1</derby.version>
-      </properties>
-    </profile>
-    <profile>
-      <id>19</id>
-      <activation>
-        <jdk>[19,)</jdk>
-      </activation>
-      <properties>
-        <derby.version>10.17.1.0</derby.version>
-      </properties>
-    </profile>
 
     <!-- We are manipulating the phase to run before package so shading will be used for building source jar
          and further turning off attach here as shading will do that.  This is required for ognl and javassist
