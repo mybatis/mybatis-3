@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -698,6 +698,20 @@ class SPTest {
       SPMapper spMapper = sqlSession.getMapper(SPMapper.class);
 
       List<Name> names = spMapper.getNamesAndItemsLinked();
+      assertEquals(4, names.size());
+      assertEquals(2, names.get(0).getItems().size());
+      assertEquals(1, names.get(1).getItems().size());
+      assertNull(names.get(2).getItems());
+      assertNull(names.get(3).getItems());
+    }
+  }
+
+  @Test
+  void getNamesAndItemsLinkedWithSpacesInResultSets() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      SPMapper spMapper = sqlSession.getMapper(SPMapper.class);
+
+      List<Name> names = spMapper.getNamesAndItemsLinkedWithSpaces();
       assertEquals(4, names.size());
       assertEquals(2, names.get(0).getItems().size());
       assertEquals(1, names.get(1).getItems().size());
