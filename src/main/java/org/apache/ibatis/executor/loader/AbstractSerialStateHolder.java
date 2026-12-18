@@ -86,17 +86,19 @@ public abstract class AbstractSerialStateHolder implements Externalizable {
       stream.set(os);
     }
 
-    os.writeObject(this.userBean);
-    os.writeObject(this.unloadedProperties);
-    os.writeObject(this.objectFactory);
-    os.writeObject(this.constructorArgTypes);
-    os.writeObject(this.constructorArgs);
+    try {
+      os.writeObject(this.userBean);
+      os.writeObject(this.unloadedProperties);
+      os.writeObject(this.objectFactory);
+      os.writeObject(this.constructorArgTypes);
+      os.writeObject(this.constructorArgs);
 
-    final byte[] bytes = baos.toByteArray();
-    out.writeObject(bytes);
-
-    if (firstRound) {
-      stream.remove();
+      final byte[] bytes = baos.toByteArray();
+      out.writeObject(bytes);
+    } finally {
+      if (firstRound) {
+        stream.remove();
+      }
     }
   }
 
