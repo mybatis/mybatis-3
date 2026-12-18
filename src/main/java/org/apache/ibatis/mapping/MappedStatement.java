@@ -16,6 +16,7 @@
 package org.apache.ibatis.mapping;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import org.apache.ibatis.cache.Cache;
@@ -350,7 +351,7 @@ public final class MappedStatement {
     if (in == null || in.trim().length() == 0) {
       return null;
     }
-    return in.split(",");
+    return Arrays.stream(in.split(",")).map(String::trim).toArray(String[]::new);
   }
 
 }

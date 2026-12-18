@@ -81,6 +81,10 @@ public interface CountryMapper {
   @Insert({ "insert into planet (name) values (#{name})" })
   int insertPlanet(Planet planet);
 
+  @Options(useGeneratedKeys = true, keyProperty = "id, code", keyColumn = "ID, CODE")
+  @Insert({ "insert into planet (name) values (#{name})" })
+  int insertPlanet_SpacesInKeyAttributes(Planet planet);
+
   int insertPlanets(List<Planet> planets);
 
   @Options(useGeneratedKeys = true, keyProperty = "planet.id,planet.code")
