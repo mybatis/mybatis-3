@@ -32,7 +32,7 @@ jobs:
         with:
           cache: maven
           distribution: 'temurin'
-          java-version: 25
+          java-version: 27
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
