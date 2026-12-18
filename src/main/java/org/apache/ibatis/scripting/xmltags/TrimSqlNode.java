@@ -16,6 +16,7 @@
 package org.apache.ibatis.scripting.xmltags;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -73,6 +74,7 @@ public class TrimSqlNode implements SqlNode {
 
   private class FilteredDynamicContext extends DynamicContext {
     private final DynamicContext delegate;
+    private final int mappingsMark;
     private boolean prefixApplied;
     private boolean suffixApplied;
     private StringBuilder sqlBuffer;
@@ -84,6 +86,7 @@ public class TrimSqlNode implements SqlNode {
       this.prefixApplied = false;
       this.suffixApplied = false;
       this.sqlBuffer = new StringBuilder();
+      this.mappingsMark = delegate.getParameterMappings().size();
       this.bindings.putAll(delegate.getBindings());
     }
 
@@ -131,7 +134,12 @@ public class TrimSqlNode implements SqlNode {
             .ifPresent(toRemove -> sql.delete(0, toRemove.trim().length()));
       }
       if (prefix != null) {
-        sql.insert(0, " ").insert(0, prefix);
+        List<ParameterMapping> mappings = getParameterMappings();
+        int beforePrefix = mappings.size();
+        sql.insert(0, " ").insert(0, parseParam(prefix));
+        // The prefix is rendered in front of the contents, so its parameter mappings have to precede the ones the
+        // contents have already collected.
+        Collections.rotate(mappings.subList(mappingsMark, mappings.size()), mappings.size() - beforePrefix);
       }
     }
 
@@ -150,7 +158,7 @@ public class TrimSqlNode implements SqlNode {
             });
       }
       if (suffix != null) {
-        sql.append(" ").append(suffix);
+        sql.append(" ").append(parseParam(suffix));
       }
     }
 
