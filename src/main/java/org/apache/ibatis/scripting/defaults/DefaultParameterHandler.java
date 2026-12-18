@@ -161,6 +161,10 @@ public class DefaultParameterHandler implements ParameterHandler {
             if (jdbcType == null) {
               jdbcType = configuration.getJdbcTypeForNull();
             }
+            if (typeHandler == null && propertyGenericType != null) {
+              // The declared type may have a handler that converts null (e.g. to a default value).
+              typeHandler = typeHandlerRegistry.getTypeHandler(propertyGenericType, actualJdbcType, null);
+            }
             if (typeHandler == null) {
               typeHandler = ObjectTypeHandler.INSTANCE;
             }
