@@ -16,9 +16,17 @@
 package org.apache.ibatis.cache;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.InvalidClassException;
+import java.io.ObjectInputFilter;
+import java.io.ObjectStreamConstants;
 import java.io.Serializable;
 import java.util.Objects;
 
@@ -54,6 +62,50 @@ class SerializedCacheTest {
   void throwExceptionWhenTryingToCacheNonSerializableObject() {
     SerializedCache cache = new SerializedCache(new PerpetualCache("default"));
     assertThrows(CacheException.class, () -> cache.putObject(0, new CachingObjectWithoutSerializable(0)));
+  }
+
+  @Test
+  void shouldNotInitializeClassRejectedByTheStreamFilter() throws Exception {
+    byte[] stream = streamNaming(ClassWithStaticInitializer.class.getName());
+    try (SerializedCache.CustomObjectInputStream in = new SerializedCache.CustomObjectInputStream(
+        new ByteArrayInputStream(stream))) {
+      in.setObjectInputFilter(info -> info.serialClass() == ClassWithStaticInitializer.class
+          ? ObjectInputFilter.Status.REJECTED : ObjectInputFilter.Status.UNDECIDED);
+      assertThrows(InvalidClassException.class, in::readObject);
+    }
+    assertFalse(StaticInitializerFlag.executed);
+  }
+
+  /**
+   * A stream that holds nothing but the class descriptor of {@code className}, so that the class is named in the stream
+   * without being loaded here.
+   */
+  private static byte[] streamNaming(String className) throws IOException {
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (DataOutputStream out = new DataOutputStream(bytes)) {
+      out.writeShort(ObjectStreamConstants.STREAM_MAGIC);
+      out.writeShort(ObjectStreamConstants.STREAM_VERSION);
+      out.writeByte(ObjectStreamConstants.TC_OBJECT);
+      out.writeByte(ObjectStreamConstants.TC_CLASSDESC);
+      out.writeUTF(className);
+      out.writeLong(0L);
+      out.writeByte(ObjectStreamConstants.SC_SERIALIZABLE);
+      out.writeShort(0);
+      out.writeByte(ObjectStreamConstants.TC_ENDBLOCKDATA);
+      out.writeByte(ObjectStreamConstants.TC_NULL);
+    }
+    return bytes.toByteArray();
+  }
+
+  static class StaticInitializerFlag {
+    static boolean executed;
+  }
+
+  static class ClassWithStaticInitializer implements Serializable {
+    private static final long serialVersionUID = 1L;
+    static {
+      StaticInitializerFlag.executed = true;
+    }
   }
 
   static class CachingObject implements Serializable {
