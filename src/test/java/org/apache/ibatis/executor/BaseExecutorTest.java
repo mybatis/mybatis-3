@@ -250,6 +250,24 @@ class BaseExecutorTest extends BaseDataTest {
   }
 
   @Test
+  void shouldNotCacheResultsConsumedByAResultHandler() throws Exception {
+
+    Executor executor = createExecutor(new JdbcTransaction(ds, null, false));
+    try {
+      MappedStatement selectStatement = ExecutorTestHelper.prepareSelectOneAuthorMappedStatement(config);
+      List<Object> handled = new ArrayList<>();
+      executor.query(selectStatement, 101, RowBounds.DEFAULT, context -> handled.add(context.getResultObject()));
+      assertEquals(1, handled.size());
+      List<Author> authors = executor.query(selectStatement, 101, RowBounds.DEFAULT, Executor.NO_RESULT_HANDLER);
+      assertEquals(1, authors.size());
+      assertEquals(101, authors.get(0).getId());
+    } finally {
+      executor.rollback(true);
+      executor.close(false);
+    }
+  }
+
+  @Test
   void shouldSelectDiscriminatedPost() throws Exception {
 
     Executor executor = createExecutor(new JdbcTransaction(ds, null, false));
