@@ -19,10 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.doThrow;
 
 import java.io.Reader;
 import java.sql.Clob;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 
+import org.apache.ibatis.executor.result.ResultMapException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -48,6 +54,7 @@ class ClobTypeHandlerTest extends BaseTypeHandlerTest {
     when(clob.length()).thenReturn(3L);
     when(clob.getSubString(1, 3)).thenReturn("Hello");
     assertEquals("Hello", TYPE_HANDLER.getResult(rs, "column"));
+    verify(clob).free();
   }
 
   @Override
@@ -64,6 +71,7 @@ class ClobTypeHandlerTest extends BaseTypeHandlerTest {
     when(clob.length()).thenReturn(3L);
     when(clob.getSubString(1, 3)).thenReturn("Hello");
     assertEquals("Hello", TYPE_HANDLER.getResult(rs, 1));
+    verify(clob).free();
   }
 
   @Override
@@ -80,6 +88,7 @@ class ClobTypeHandlerTest extends BaseTypeHandlerTest {
     when(clob.length()).thenReturn(3L);
     when(clob.getSubString(1, 3)).thenReturn("Hello");
     assertEquals("Hello", TYPE_HANDLER.getResult(cs, 1));
+    verify(clob).free();
   }
 
   @Override
@@ -87,6 +96,126 @@ class ClobTypeHandlerTest extends BaseTypeHandlerTest {
   public void shouldGetResultNullFromCallableStatement() throws Exception {
     when(cs.getClob(1)).thenReturn(null);
     assertNull(TYPE_HANDLER.getResult(cs, 1));
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFree() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    when(clob.getSubString(1, 3)).thenReturn("Hello");
+    doThrow(new SQLFeatureNotSupportedException()).when(clob).free();
+    assertEquals("Hello", TYPE_HANDLER.getResult(rs, "column"));
+  }
+
+  @Test
+  void shouldPropagateFreeFailureAfterSuccessfulRead() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    when(clob.getSubString(1, 3)).thenReturn("Hello");
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(freeFailure, actual.getCause());
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeAlsoFails() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+
+  @Test
+  void shouldFreeResourceWhenReadFailsWithError() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    NoClassDefFoundError readFailure = new NoClassDefFoundError("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    NoClassDefFoundError actual = assertThrows(NoClassDefFoundError.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual);
+    verify(clob).free();
+  }
+
+  @Test
+  void shouldPreserveReadErrorWhenFreeAlsoFails() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    NoClassDefFoundError readFailure = new NoClassDefFoundError("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    SQLException freeFailure = new SQLException("free failed");
+    doThrow(freeFailure).when(clob).free();
+    NoClassDefFoundError actual = assertThrows(NoClassDefFoundError.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual);
+    assertEquals(1, actual.getSuppressed().length);
+    assertSame(freeFailure, actual.getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeFailsWithRuntimeException() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    RuntimeException freeFailure = new RuntimeException("free failed");
+    doThrow(freeFailure).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldPreserveReadFailureWhenFreeFailsWithError() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    NoClassDefFoundError freeFailure = new NoClassDefFoundError("free failed");
+    doThrow(freeFailure).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertSame(freeFailure, actual.getCause().getSuppressed()[0]);
+  }
+
+  @Test
+  void shouldNotSelfSuppressWhenFreeFailsWithSameException() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    SQLException failure = new SQLException("read and free failed");
+    when(clob.getSubString(1, 3)).thenThrow(failure);
+    doThrow(failure).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(failure, actual.getCause());
+    assertEquals(0, actual.getCause().getSuppressed().length);
+  }
+
+  @Test
+  void shouldFreeResourceWhenReadFailsWithRuntimeException() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    RuntimeException readFailure = new RuntimeException("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    verify(clob).free();
+  }
+
+  @Test
+  void shouldIgnoreUnsupportedFreeWhenReadFails() throws Exception {
+    when(rs.getClob("column")).thenReturn(clob);
+    when(clob.length()).thenReturn(3L);
+    SQLException readFailure = new SQLException("read failed");
+    when(clob.getSubString(1, 3)).thenThrow(readFailure);
+    doThrow(new SQLFeatureNotSupportedException()).when(clob).free();
+    ResultMapException actual = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertSame(readFailure, actual.getCause());
+    assertEquals(0, actual.getCause().getSuppressed().length);
   }
 
 }
