@@ -388,6 +388,21 @@ class Jdbc3KeyGeneratorTest {
   }
 
   @Test
+  void shouldAssignMultipleGeneratedKeysWithSpacesInKeyAttributes() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      try {
+        CountryMapper mapper = sqlSession.getMapper(CountryMapper.class);
+        Planet planet = new Planet();
+        planet.setName("pluto");
+        mapper.insertPlanet_SpacesInKeyAttributes(planet);
+        assertEquals("pluto-" + planet.getId(), planet.getCode());
+      } finally {
+        sqlSession.rollback();
+      }
+    }
+  }
+
+  @Test
   void shouldAssignMultipleGeneratedKeysToBeans() {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       try {
