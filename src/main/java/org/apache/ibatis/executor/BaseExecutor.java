@@ -168,6 +168,10 @@ public abstract class BaseExecutor implements Executor {
       }
       // issue #601
       deferredLoads.clear();
+      if (resultHandler != null) {
+        // the rows went to the handler, so the empty list must not be served to later queries for this key
+        localCache.removeObject(key);
+      }
       if (configuration.getLocalCacheScope() == LocalCacheScope.STATEMENT) {
         // issue #482
         clearLocalCache();
