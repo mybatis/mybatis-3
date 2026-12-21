@@ -29,6 +29,8 @@
   <typeHandlers>
     <typeHandler
       handler="org.apache.ibatis.submitted.null_conversion_type_handler.BloodTypeHandler" />
+    <typeHandler
+      handler="org.apache.ibatis.submitted.null_conversion_type_handler.BloodTypeListHandler" />
   </typeHandlers>
 
   <environments default="development">

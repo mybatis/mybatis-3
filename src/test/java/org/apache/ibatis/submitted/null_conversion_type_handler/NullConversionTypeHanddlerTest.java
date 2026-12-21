@@ -73,6 +73,46 @@ class NullConversionTypeHanddlerTest {
   }
 
   @Test
+  void shouldConvertNullOnDynamicUpdateWithMultipleParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
+      mapper.updateBloodTypeDynamicXml(4, null);
+      // verify
+      assertEquals(99, mapper.selectBloodTypeValue(4));
+    }
+  }
+
+  @Test
+  void shouldConvertNullOnUpdateWithMultipleParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
+      mapper.updateBloodTypeXml(5, null);
+      // verify
+      assertEquals(99, mapper.selectBloodTypeValue(5));
+    }
+  }
+
+  @Test
+  void shouldConvertNullOnDynamicTextUpdateWithMultipleParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
+      mapper.updateBloodTypeDynamicText("worker", 6, null);
+      // verify
+      assertEquals(99, mapper.selectBloodTypeValue(6));
+    }
+  }
+
+  @Test
+  void shouldConvertNullOfParameterizedParameterOnDynamicUpdateWithMultipleParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
+      mapper.updateBloodTypeListXml(7, null);
+      // verify
+      assertEquals(99, mapper.selectBloodTypeValue(7));
+    }
+  }
+
+  @Test
   void shouldConvertNullOnSelect() {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       WorkerMapper mapper = sqlSession.getMapper(WorkerMapper.class);
