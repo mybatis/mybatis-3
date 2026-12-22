@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -69,7 +69,7 @@ public class MetaClass {
   public Class<?> getSetterType(String name) {
     PropertyTokenizer prop = new PropertyTokenizer(name);
     if (prop.hasNext()) {
-      MetaClass metaProp = metaClassForProperty(prop.getName());
+      MetaClass metaProp = metaClassForProperty(prop);
       return metaProp.getSetterType(prop.getChildren());
     }
     return reflector.getSetterType(prop.getName());
@@ -134,7 +134,7 @@ public class MetaClass {
       return reflector.hasSetter(prop.getName());
     }
     if (reflector.hasSetter(prop.getName())) {
-      MetaClass metaProp = metaClassForProperty(prop.getName());
+      MetaClass metaProp = metaClassForProperty(prop);
       return metaProp.hasSetter(prop.getChildren());
     }
     return false;
