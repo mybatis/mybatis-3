@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -96,6 +96,44 @@ class AutoConstructorTest {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       final AutoConstructorMapper mapper = sqlSession.getMapper(AutoConstructorMapper.class);
       verifySubjects(mapper.getExtensiveSubjects());
+    }
+  }
+
+  @Test
+  void repeatedColumnNames() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      final AutoConstructorMapper mapper = sqlSession.getMapper(AutoConstructorMapper.class);
+      assertEquals(new SubjectPair(1, "a", 2, "c"), mapper.getSubjectPair());
+    }
+  }
+
+  @Test
+  void repeatedColumnNamesWithDifferentTypes() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      final AutoConstructorMapper mapper = sqlSession.getMapper(AutoConstructorMapper.class);
+      assertEquals(new UntypedPair(1, "c"), mapper.getUntypedPair());
+    }
+  }
+
+  @Test
+  void repeatedColumnNameMatchingProperty() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      final AutoConstructorMapper mapper = sqlSession.getMapper(AutoConstructorMapper.class);
+      final RepeatedIdSubject subject = mapper.getRepeatedIdSubject();
+      assertEquals(1, subject.getOtherId());
+      assertEquals("a", subject.getName());
+      assertEquals(2, subject.getId());
+    }
+  }
+
+  @Test
+  void repeatedColumnNameMatchingPropertyNotSetByConstructor() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      final AutoConstructorMapper mapper = sqlSession.getMapper(AutoConstructorMapper.class);
+      final ExtraIdSubject subject = mapper.getExtraIdSubject();
+      assertEquals(1, subject.getFirstId());
+      assertEquals(2, subject.getSecondId());
+      assertEquals(1, subject.getId());
     }
   }
 

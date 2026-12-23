@@ -20,6 +20,7 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +49,9 @@ public class ResultSetWrapper {
   private final List<String> classNames = new ArrayList<>();
   private final List<JdbcType> jdbcTypes = new ArrayList<>();
   private final Map<String, Map<Type, TypeHandler<?>>> typeHandlerMap = new HashMap<>();
+  private final Map<Integer, Map<Type, TypeHandler<?>>> indexedTypeHandlerMap = new HashMap<>();
+  private BitSet repeatedColumns;
+  private final Map<String, Set<String>> repeatedConstructorColumns = new HashMap<>();
   private final Map<String, Set<String>> mappedColumnNamesMap = new HashMap<>();
   private final Map<String, List<String>> unMappedColumnNamesMap = new HashMap<>();
 
@@ -99,33 +103,50 @@ public class ResultSetWrapper {
    */
   public TypeHandler<?> getTypeHandler(Type propertyType, String columnName) {
     return typeHandlerMap.computeIfAbsent(columnName, colName -> new HashMap<>()).computeIfAbsent(propertyType,
-        propType -> {
-          int index = getColumnIndex(columnName);
-          if (index == -1) {
-            return ObjectTypeHandler.INSTANCE;
-          }
+        propType -> resolveTypeHandler(propType, getColumnIndex(columnName)));
+  }
 
-          JdbcType jdbcType = jdbcTypes.get(index);
-          TypeHandler<?> handler = typeHandlerRegistry.getTypeHandler(propType, jdbcType, null);
-          if (handler != null) {
-            return handler;
-          }
+  /**
+   * Gets the type handler for the column at the specified position. Unlike the name based lookup, this can tell columns
+   * with the same name apart.
+   *
+   * @param propertyType
+   *          the property type
+   * @param columnIndex
+   *          the zero-based column index
+   *
+   * @return the type handler
+   */
+  TypeHandler<?> getTypeHandler(Type propertyType, int columnIndex) {
+    return indexedTypeHandlerMap.computeIfAbsent(columnIndex, index -> new HashMap<>()).computeIfAbsent(propertyType,
+        propType -> resolveTypeHandler(propType, columnIndex));
+  }
 
-          Class<?> javaType = resolveClass(classNames.get(index));
-          if (propType != null && javaType != null
-              && !(propType instanceof Class && ((Class<?>) propType).isAssignableFrom(javaType))) {
-            // Clearly incompatible
-            return null;
-          }
+  private TypeHandler<?> resolveTypeHandler(Type propertyType, int index) {
+    if (index == -1) {
+      return ObjectTypeHandler.INSTANCE;
+    }
 
-          if (javaType != null) {
-            handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
-          }
-          if (handler == null) {
-            handler = typeHandlerRegistry.getTypeHandler(jdbcType);
-          }
-          return handler == null ? ObjectTypeHandler.INSTANCE : handler;
-        });
+    JdbcType jdbcType = jdbcTypes.get(index);
+    TypeHandler<?> handler = typeHandlerRegistry.getTypeHandler(propertyType, jdbcType, null);
+    if (handler != null) {
+      return handler;
+    }
+
+    Class<?> javaType = resolveClass(classNames.get(index));
+    if (propertyType != null && javaType != null
+        && !(propertyType instanceof Class && ((Class<?>) propertyType).isAssignableFrom(javaType))) {
+      // Clearly incompatible
+      return null;
+    }
+
+    if (javaType != null) {
+      handler = typeHandlerRegistry.getTypeHandler(javaType, jdbcType, null);
+    }
+    if (handler == null) {
+      handler = typeHandlerRegistry.getTypeHandler(jdbcType);
+    }
+    return handler == null ? ObjectTypeHandler.INSTANCE : handler;
   }
 
   static Class<?> resolveClass(String className) {
@@ -138,6 +159,33 @@ public class ResultSetWrapper {
       // ignore
     }
     return null;
+  }
+
+  /**
+   * Returns whether an earlier column has the same name as the column at the specified position.
+   *
+   * @param columnIndex
+   *          the zero-based column index
+   *
+   * @return {@code true} if the name refers to an earlier column
+   */
+  boolean isRepeatedColumn(int columnIndex) {
+    if (repeatedColumns == null) {
+      repeatedColumns = new BitSet();
+      for (int i = 0; i < columnNames.size(); i++) {
+        repeatedColumns.set(i, getColumnIndex(columnNames.get(i)) != i);
+      }
+    }
+    return repeatedColumns.get(columnIndex);
+  }
+
+  /**
+   * Gets the names of repeated columns that were passed by position to the constructor parameter with the same name.
+   *
+   * @return the column names for each result map ID and column prefix
+   */
+  Map<String, Set<String>> getRepeatedConstructorColumns() {
+    return repeatedConstructorColumns;
   }
 
   private int getColumnIndex(String columnName) {

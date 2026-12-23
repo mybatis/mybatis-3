@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2022 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -37,4 +37,16 @@ public interface AutoConstructorMapper {
 
   @Select("SELECT * FROM extensive_subject")
   List<ExtensiveSubject> getExtensiveSubjects();
+
+  @Select("SELECT a.id, a.name, b.id, b.name FROM subject a JOIN subject b ON b.name = 'c' WHERE a.name = 'a'")
+  SubjectPair getSubjectPair();
+
+  @Select("SELECT s.id, e.aString AS id FROM subject s JOIN extensive_subject e ON e.aByte = 3 WHERE s.name = 'a'")
+  UntypedPair getUntypedPair();
+
+  @Select("SELECT a.id, a.name, b.id AS \"id\" FROM subject a JOIN subject b ON b.name = 'c' WHERE a.name = 'a'")
+  RepeatedIdSubject getRepeatedIdSubject();
+
+  @Select("SELECT a.id, a.name, b.id FROM subject a JOIN subject b ON b.name = 'c' WHERE a.name = 'a'")
+  ExtraIdSubject getExtraIdSubject();
 }
