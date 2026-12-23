@@ -34,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.apache.ibatis.annotations.AutomapConstructor;
 import org.apache.ibatis.annotations.Param;
@@ -638,7 +639,12 @@ public class DefaultResultSetHandler implements ResultSetHandler {
       if (mappedInConstructorAutoMapping != null) {
         unmappedColumnNames.removeAll(mappedInConstructorAutoMapping);
       }
+      final Set<String> repeatedColumns = rsw.getRepeatedConstructorColumns().getOrDefault(mapKey, Set.of());
       for (String columnName : unmappedColumnNames) {
+        if (repeatedColumns.contains(columnName)) {
+          // reading by name would overwrite the constructor argument with the value of an earlier column
+          continue;
+        }
         String propertyName = columnName;
         if (columnPrefix != null && !columnPrefix.isEmpty()) {
           // When columnPrefix is specified,
@@ -910,15 +916,16 @@ public class DefaultResultSetHandler implements ResultSetHandler {
       foundValues = applyArgNameBasedConstructorAutoMapping(rsw, resultMap, columnPrefix, constructorArgTypes,
           constructorArgs, constructor, foundValues);
     } else {
-      foundValues = applyColumnOrderBasedConstructorAutomapping(rsw, constructorArgTypes, constructorArgs, constructor,
-          foundValues);
+      foundValues = applyColumnOrderBasedConstructorAutomapping(rsw, resultMap, columnPrefix, constructorArgTypes,
+          constructorArgs, constructor, foundValues);
     }
     return foundValues || configuration.isReturnInstanceForEmptyRow()
         ? objectFactory.create(resultType, constructorArgTypes, constructorArgs) : null;
   }
 
-  private boolean applyColumnOrderBasedConstructorAutomapping(ResultSetWrapper rsw, List<Class<?>> constructorArgTypes,
-      List<Object> constructorArgs, Constructor<?> constructor, boolean foundValues) throws SQLException {
+  private boolean applyColumnOrderBasedConstructorAutomapping(ResultSetWrapper rsw, ResultMap resultMap,
+      String columnPrefix, List<Class<?>> constructorArgTypes, List<Object> constructorArgs, Constructor<?> constructor,
+      boolean foundValues) throws SQLException {
     Class<?>[] parameterTypes = constructor.getParameterTypes();
 
     if (parameterTypes.length > rsw.getClassNames().size()) {
@@ -930,13 +937,33 @@ public class DefaultResultSetHandler implements ResultSetHandler {
     for (int i = 0; i < parameterTypes.length; i++) {
       Class<?> parameterType = parameterTypes[i];
       String columnName = rsw.getColumnNames().get(i);
-      TypeHandler<?> typeHandler = rsw.getTypeHandler(parameterType, columnName);
-      Object value = typeHandler.getResult(rsw.getResultSet(), columnName);
+      Object value;
+      if (rsw.isRepeatedColumn(i)) {
+        // reading by name would return the value of the earlier column with the same name
+        value = rsw.getTypeHandler(parameterType, i).getResult(rsw.getResultSet(), i + 1);
+        rsw.getRepeatedConstructorColumns().computeIfAbsent(resultMap.getId() + ":" + columnPrefix,
+            k -> findRepeatedConstructorColumns(rsw, constructor, columnPrefix));
+      } else {
+        value = rsw.getTypeHandler(parameterType, columnName).getResult(rsw.getResultSet(), columnName);
+      }
       constructorArgTypes.add(parameterType);
       constructorArgs.add(value);
       foundValues = value != null || foundValues;
     }
     return foundValues;
+  }
+
+  private Set<String> findRepeatedConstructorColumns(ResultSetWrapper rsw, Constructor<?> constructor,
+      String columnPrefix) {
+    final Set<String> columnNames = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    Parameter[] params = constructor.getParameters();
+    for (int i = 0; i < params.length; i++) {
+      String columnName = rsw.getColumnNames().get(i);
+      if (rsw.isRepeatedColumn(i) && columnMatchesParam(columnName, getParamName(params[i]), columnPrefix)) {
+        columnNames.add(columnName);
+      }
+    }
+    return columnNames;
   }
 
   private boolean applyArgNameBasedConstructorAutoMapping(ResultSetWrapper rsw, ResultMap resultMap,
@@ -946,8 +973,7 @@ public class DefaultResultSetHandler implements ResultSetHandler {
     Parameter[] params = constructor.getParameters();
     for (Parameter param : params) {
       boolean columnNotFound = true;
-      Param paramAnno = param.getAnnotation(Param.class);
-      String paramName = paramAnno == null ? param.getName() : paramAnno.value();
+      String paramName = getParamName(param);
       for (String columnName : rsw.getColumnNames()) {
         if (columnMatchesParam(columnName, paramName, columnPrefix)) {
           Class<?> paramType = param.getType();
@@ -977,6 +1003,11 @@ public class DefaultResultSetHandler implements ResultSetHandler {
           missingArgs, constructor, rsw.getColumnNames(), configuration.isMapUnderscoreToCamelCase()));
     }
     return foundValues;
+  }
+
+  private String getParamName(Parameter param) {
+    Param paramAnno = param.getAnnotation(Param.class);
+    return paramAnno == null ? param.getName() : paramAnno.value();
   }
 
   private boolean columnMatchesParam(String columnName, String paramName, String columnPrefix) {
