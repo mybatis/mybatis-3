@@ -185,11 +185,11 @@ class BeanWrapperUnitTest extends ObjectWrapperBase {
   @Test
   @Override
   void shouldHasSetter() {
-    assertTrue(wrapper.hasGetter("richType"));
-    assertTrue(wrapper.hasGetter("richField"));
-    assertTrue(wrapper.hasGetter("richProperty"));
-    assertTrue(wrapper.hasGetter("richMap"));
-    assertTrue(wrapper.hasGetter("richList"));
+    assertTrue(wrapper.hasSetter("richType"));
+    assertTrue(wrapper.hasSetter("richField"));
+    assertTrue(wrapper.hasSetter("richProperty"));
+    assertTrue(wrapper.hasSetter("richMap"));
+    assertTrue(wrapper.hasSetter("richList"));
   }
 
   @Test
