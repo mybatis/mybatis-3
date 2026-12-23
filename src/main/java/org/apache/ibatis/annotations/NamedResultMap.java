@@ -42,11 +42,9 @@ import java.lang.annotation.Target;
  *
  * <pre>
  * &#064;NamedResultMap(id = UserMapper.userResultId, javaType = User.class, propertyMappings = {
- *     &#064;Result(property = "id", column = "id", id = true),
- *     &#064;Result(property = "name", column = "name"),
- *     &#064;Result(property = "email" column = "id", one = @One(select = "selectUserEmailById", fetchType = FetchType.LAZY)),
- *     &#064;Result(property = "telephoneNumbers" column = "id", many = @Many(select = "selectAllUserTelephoneNumberById", fetchType = FetchType.LAZY))
- * })
+ *     &#064;Result(property = "id", column = "id", id = true), &#064;Result(property = "name", column = "name"),
+ *     &#064;Result(property = "email", column = "id", one = @One(select = "selectUserEmailById", fetchType = FetchType.LAZY)),
+ *     &#064;Result(property = "telephoneNumbers", column = "id", many = @Many(select = "selectAllUserTelephoneNumberById", fetchType = FetchType.LAZY)) })
  * public interface UserMapper {
  *   String userResultId = "userResult";
  *
