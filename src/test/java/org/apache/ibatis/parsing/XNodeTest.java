@@ -172,4 +172,10 @@ class XNodeTest {
     assertEquals(expected, selectNode.toString());
   }
 
+  @Test
+  void shouldSkipProcessingInstructionsWhenFormatting() {
+    XPathParser parser = new XPathParser("<root><?foo bar?>text<child /></root>");
+    assertEquals("<root>\n  text\n  <child />\n</root>\n", parser.evalNode("/root").toString());
+  }
+
 }
