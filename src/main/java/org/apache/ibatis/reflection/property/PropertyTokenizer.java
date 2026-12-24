@@ -16,6 +16,7 @@
 package org.apache.ibatis.reflection.property;
 
 import java.util.Iterator;
+import java.util.NoSuchElementException;
 
 /**
  * @author Clinton Begin
@@ -70,6 +71,9 @@ public class PropertyTokenizer implements Iterator<PropertyTokenizer> {
 
   @Override
   public PropertyTokenizer next() {
+    if (!hasNext()) {
+      throw new NoSuchElementException();
+    }
     return new PropertyTokenizer(children);
   }
 
