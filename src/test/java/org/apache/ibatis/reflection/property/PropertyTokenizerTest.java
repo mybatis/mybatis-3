@@ -21,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.NoSuchElementException;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -77,6 +79,14 @@ class PropertyTokenizerTest {
 
     assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(tokenizer::remove)
         .withMessage("Remove is not supported, as it has no meaning in the context of properties.");
+  }
+
+  @Test
+  void shouldThrowNoSuchElementExceptionWhenThereAreNoMoreProperties() {
+    PropertyTokenizer last = new PropertyTokenizer("person.id").next();
+    assertEquals("id", last.getName());
+    assertFalse(last.hasNext());
+    assertThatExceptionOfType(NoSuchElementException.class).isThrownBy(last::next);
   }
 
   @Test
