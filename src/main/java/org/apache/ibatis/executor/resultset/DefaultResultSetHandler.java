@@ -998,6 +998,10 @@ public class DefaultResultSetHandler implements ResultSetHandler {
       final List<ResultMapping> resultMappingList = resultMap.getResultMappings();
       final ResultMapping mapping = resultMappingList.get(0);
       columnName = prependPrefix(mapping.getColumn(), columnPrefix);
+      final TypeHandler<?> mappingHandler = mapping.getExplicitTypeHandler();
+      if (mappingHandler != null) {
+        return mappingHandler.getResult(rsw.getResultSet(), columnName);
+      }
     } else {
       columnName = rsw.getColumnNames().get(0);
     }
