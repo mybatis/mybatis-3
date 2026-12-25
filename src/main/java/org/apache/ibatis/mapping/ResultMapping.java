@@ -34,6 +34,7 @@ public class ResultMapping {
   private Class<?> javaType;
   private JdbcType jdbcType;
   private TypeHandler<?> typeHandler;
+  private boolean inferredTypeHandler;
   private String nestedResultMapId;
   private String nestedQueryId;
   private Set<String> notNullColumns;
@@ -80,6 +81,7 @@ public class ResultMapping {
       resultMapping.javaType = otherMapping.javaType;
       resultMapping.jdbcType = otherMapping.jdbcType;
       resultMapping.typeHandler = otherMapping.typeHandler;
+      resultMapping.inferredTypeHandler = otherMapping.inferredTypeHandler;
       resultMapping.nestedResultMapId = otherMapping.nestedResultMapId;
       resultMapping.nestedQueryId = otherMapping.nestedQueryId;
       resultMapping.notNullColumns = otherMapping.notNullColumns;
@@ -135,7 +137,12 @@ public class ResultMapping {
     }
 
     public Builder typeHandler(TypeHandler<?> typeHandler) {
+      return typeHandler(typeHandler, true);
+    }
+
+    public Builder typeHandler(TypeHandler<?> typeHandler, boolean explicit) {
       resultMapping.typeHandler = typeHandler;
+      resultMapping.inferredTypeHandler = !explicit;
       return this;
     }
 
@@ -208,6 +215,15 @@ public class ResultMapping {
 
   public TypeHandler<?> getTypeHandler() {
     return typeHandler;
+  }
+
+  /**
+   * Returns the handler set by the mapping, excluding handlers inferred from the Java or JDBC type.
+   *
+   * @return the explicitly configured handler, or {@code null}
+   */
+  public TypeHandler<?> getExplicitTypeHandler() {
+    return inferredTypeHandler ? null : typeHandler;
   }
 
   public String getNestedResultMapId() {

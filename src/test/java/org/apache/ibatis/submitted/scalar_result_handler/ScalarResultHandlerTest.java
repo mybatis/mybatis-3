@@ -17,6 +17,7 @@ package org.apache.ibatis.submitted.scalar_result_handler;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.lang.reflect.Type;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
@@ -30,6 +31,7 @@ import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactoryBuilder;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.apache.ibatis.type.JdbcType;
+import org.apache.ibatis.type.ObjectTypeHandler;
 import org.apache.ibatis.type.StringTypeHandler;
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +73,12 @@ class ScalarResultHandlerTest {
     UnpooledDataSource ds = new UnpooledDataSource("org.hsqldb.jdbc.JDBCDriver",
         "jdbc:hsqldb:mem:scalar_result_handler;shutdown=true", "SA", "");
     Configuration config = new Configuration(new Environment("test", new JdbcTransactionFactory(), ds));
+    config.getTypeHandlerRegistry().register((Type) Object.class, JdbcType.VARCHAR, new ObjectTypeHandler() {
+      @Override
+      public Object getNullableResult(ResultSet rs, String columnName) throws SQLException {
+        return "object:" + rs.getString(columnName);
+      }
+    });
     config.addMapper(Mapper.class);
     try (SqlSession session = new SqlSessionFactoryBuilder().build(config).openSession()) {
       Mapper mapper = session.getMapper(Mapper.class);
