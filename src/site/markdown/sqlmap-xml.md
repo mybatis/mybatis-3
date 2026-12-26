@@ -321,10 +321,38 @@ Finally, the mode attribute allows you to specify `IN`, `OUT` or `INOUT` paramet
 #{department, mode=OUT, jdbcType=CURSOR, javaType=ResultSet, resultMap=departmentResultMap}
 ```
 
-MyBatis also supports more advanced data types such as structs, but you must tell the statement the type name when registering the out parameter. For example (again, don't break lines like this in practice):
+Suppose the stored procedure `get_address` takes an author ID and returns a structured value of type `ADDRESS_TYPE`. Use `jdbcTypeName` to specify the SQL type name when MyBatis registers the output parameter.
 
+```xml
+<update id="getAddress" statementType="CALLABLE" parameterType="map">
+  {call get_address(
+    #{id, mode=IN, jdbcType=INTEGER},
+    #{address, mode=OUT, jdbcType=STRUCT, jdbcTypeName=ADDRESS_TYPE}
+  )}
+</update>
 ```
-#{middleInitial, mode=OUT, jdbcType=STRUCT, jdbcTypeName=MY_TYPE}
+
+`map` is an alias for `java.util.Map`. Pass a mutable map to the statement. After the call, the same map contains the output parameter under the key `address`.
+
+```java
+Map<String, Object> params = new HashMap<>();
+params.put("id", 1);
+session.update("AuthorMapper.getAddress", params);
+Struct address = (Struct) params.get("address");
+```
+
+A `STRUCT` is a single value, so it does not need a `resultMap`. To return an `Address` instead of a `java.sql.Struct`, add `javaType=Address,typeHandler=AddressTypeHandler` to the `address` mapping, using the registered aliases for these classes. If `ADDRESS_TYPE` contains a street and a city in that order, the `BaseTypeHandler<Address>` method for a callable statement could look like this:
+
+```java
+@Override
+public Address getNullableResult(CallableStatement cs, int index) throws SQLException {
+  Struct value = (Struct) cs.getObject(index);
+  if (value == null) {
+    return null;
+  }
+  Object[] attributes = value.getAttributes();
+  return new Address((String) attributes[0], (String) attributes[1]);
+}
 ```
 
 Despite all of these powerful options, most of the time you'll simply specify the property name, and MyBatis will figure out the rest. At most, you'll specify the `jdbcType` for nullable columns.

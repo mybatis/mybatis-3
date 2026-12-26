@@ -601,11 +601,38 @@ ps.setInt(1,id);]]></source>
         <source><![CDATA[#{department, mode=OUT, jdbcType=CURSOR, javaType=ResultSet, resultMap=departmentResultMap}]]></source>
 
         <p>
-          MyBatis 也支持很多高级的数据类型，比如结构体（structs），但是当使用 out
-          参数时，你必须显式设置类型的名称。比如（再次提示，在实际中要像这样不能换行）：
+          假设存储过程 <code>get_address</code> 接收作者 ID，通过输出参数返回类型为 <code>ADDRESS_TYPE</code> 的结构体。MyBatis 注册输出参数时，使用 <code>jdbcTypeName</code> 指定的 SQL 类型名。
         </p>
 
-        <source><![CDATA[#{middleInitial, mode=OUT, jdbcType=STRUCT, jdbcTypeName=MY_TYPE}]]></source>
+        <source><![CDATA[<update id="getAddress" statementType="CALLABLE" parameterType="map">
+  {call get_address(
+    #{id, mode=IN, jdbcType=INTEGER},
+    #{address, mode=OUT, jdbcType=STRUCT, jdbcTypeName=ADDRESS_TYPE}
+  )}
+</update>]]></source>
+
+        <p>
+          <code>map</code> 是 <code>java.util.Map</code> 的别名。调用时传入一个可修改的 Map，调用结束后，就可以从同一个 Map 中通过键 <code>address</code> 取出返回值。
+        </p>
+
+        <source><![CDATA[Map<String, Object> params = new HashMap<>();
+params.put("id", 1);
+session.update("AuthorMapper.getAddress", params);
+Struct address = (Struct) params.get("address");]]></source>
+
+        <p>
+          <code>STRUCT</code> 是单个值，无需指定 <code>resultMap</code>。要将 <code>java.sql.Struct</code> 转换为 <code>Address</code>，可在 <code>address</code> 的参数映射中加上 <code>javaType=Address,typeHandler=AddressTypeHandler</code>，这里使用的是已注册的类型别名。假设 <code>ADDRESS_TYPE</code> 的两个属性依次为街道和城市，下面是 <code>BaseTypeHandler&lt;Address&gt;</code> 中读取输出参数的方法。
+        </p>
+
+        <source><![CDATA[@Override
+public Address getNullableResult(CallableStatement cs, int index) throws SQLException {
+  Struct value = (Struct) cs.getObject(index);
+  if (value == null) {
+    return null;
+  }
+  Object[] attributes = value.getAttributes();
+  return new Address((String) attributes[0], (String) attributes[1]);
+}]]></source>
 
         <p>
           尽管上面这些选项很强大，但大多时候，你只须简单指定属性名，顶多要为可能为空的列指定
