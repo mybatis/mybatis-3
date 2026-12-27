@@ -134,7 +134,7 @@ public class MapWrapper extends BaseWrapper {
     if (!prop.hasNext()) {
       return map.containsKey(prop.getName());
     }
-    if (map.containsKey(prop.getIndexedName())) {
+    if (map.containsKey(prop.getName())) {
       MetaObject metaValue = metaObject.metaObjectForProperty(prop.getIndexedName());
       if (metaValue == SystemMetaObject.NULL_META_OBJECT) {
         return true;
