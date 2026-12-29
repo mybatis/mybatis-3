@@ -133,10 +133,14 @@ public class ParamNameResolver {
         } else if (soleParamType instanceof Class) {
           soleParamClass = (Class<?>) soleParamType;
         }
-        if (Collection.class.isAssignableFrom(soleParamClass)) {
-          typeMap.put("collection", soleParamType);
-          if (List.class.isAssignableFrom(soleParamClass)) {
-            typeMap.put("list", soleParamType);
+        if (soleParamClass != null) {
+          if (soleParamClass.isArray()) {
+            typeMap.put("array", soleParamType);
+          } else if (Collection.class.isAssignableFrom(soleParamClass)) {
+            typeMap.put("collection", soleParamType);
+            if (List.class.isAssignableFrom(soleParamClass)) {
+              typeMap.put("list", soleParamType);
+            }
           }
         }
       }

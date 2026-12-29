@@ -37,6 +37,7 @@ class ParamNameResolverTest {
     void m4(@Param("m") Map<String, Integer> m) {}
     void m5(RowBounds rowBounds, List<String> p) {}
     void m6(@Param("a") Integer a, RowBounds rowBounds, @Param("b") String b) {}
+    <T> void m7(T p) {}
   }
   // @formatter:on
 
@@ -68,6 +69,8 @@ class ParamNameResolverTest {
     assertEquals(Integer.class, resolver.getType("p[0]"));
     assertEquals(Integer[].class, resolver.getType("param1"));
     assertEquals(Integer.class, resolver.getType("param1[0]"));
+    assertEquals(Integer[].class, resolver.getType("array"));
+    assertEquals(Integer.class, resolver.getType("array[0]"));
   }
 
   @Test
@@ -97,5 +100,14 @@ class ParamNameResolverTest {
     ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
     assertEquals(Integer.class, resolver.getType("param1"));
     assertEquals(String.class, resolver.getType("param2"));
+  }
+
+  @Test
+  void testGetTypeUnresolvedTypeVariable() throws Exception {
+    Class<?> clazz = A.class;
+    Method method = clazz.getDeclaredMethod("m7", Object.class);
+    ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
+    assertEquals(Object.class, resolver.getType("p"));
+    assertEquals(Object.class, resolver.getType("param1"));
   }
 }
