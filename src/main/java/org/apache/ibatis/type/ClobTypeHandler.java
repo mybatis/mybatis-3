@@ -54,7 +54,14 @@ public class ClobTypeHandler extends BaseTypeHandler<String> {
   }
 
   private String toString(Clob clob) throws SQLException {
-    return clob == null ? null : clob.getSubString(1, (int) clob.length());
+    if (clob == null) {
+      return null;
+    }
+    long length = clob.length();
+    if (length > Integer.MAX_VALUE) {
+      throw new TypeException("The CLOB is " + length + " characters long and does not fit in a String.");
+    }
+    return clob.getSubString(1, (int) length);
   }
 
 }

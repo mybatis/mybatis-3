@@ -16,13 +16,17 @@
 package org.apache.ibatis.type;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.InputStream;
 import java.sql.Blob;
 
+import org.apache.ibatis.executor.result.ResultMapException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -87,6 +91,16 @@ class BlobTypeHandlerTest extends BaseTypeHandlerTest {
   public void shouldGetResultNullFromCallableStatement() throws Exception {
     when(cs.getBlob(1)).thenReturn(null);
     assertNull(TYPE_HANDLER.getResult(cs, 1));
+  }
+
+  @Test
+  void shouldFailWhenBlobIsTooLargeForAByteArray() throws Exception {
+    when(rs.getBlob("column")).thenReturn(blob);
+    // (int) 4294967306L is 10, the length the unchecked cast used to pass to the driver
+    when(blob.length()).thenReturn(4294967306L);
+    ResultMapException e = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertInstanceOf(TypeException.class, e.getCause());
+    verify(blob, never()).getBytes(ArgumentMatchers.anyLong(), ArgumentMatchers.anyInt());
   }
 
 }

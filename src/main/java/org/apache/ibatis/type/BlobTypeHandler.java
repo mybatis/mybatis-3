@@ -51,6 +51,13 @@ public class BlobTypeHandler extends BaseTypeHandler<byte[]> {
   }
 
   private byte[] toPrimitiveBytes(Blob blob) throws SQLException {
-    return blob == null ? null : blob.getBytes(1, (int) blob.length());
+    if (blob == null) {
+      return null;
+    }
+    long length = blob.length();
+    if (length > Integer.MAX_VALUE) {
+      throw new TypeException("The BLOB is " + length + " bytes long and does not fit in a byte[].");
+    }
+    return blob.getBytes(1, (int) length);
   }
 }

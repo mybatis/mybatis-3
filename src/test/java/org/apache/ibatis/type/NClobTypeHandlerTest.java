@@ -16,13 +16,17 @@
 package org.apache.ibatis.type;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.Reader;
 import java.sql.NClob;
 
+import org.apache.ibatis.executor.result.ResultMapException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
@@ -87,6 +91,16 @@ class NClobTypeHandlerTest extends BaseTypeHandlerTest {
   public void shouldGetResultNullFromCallableStatement() throws Exception {
     when(cs.getNClob(1)).thenReturn(null);
     assertNull(TYPE_HANDLER.getResult(cs, 1));
+  }
+
+  @Test
+  void shouldFailWhenNClobIsTooLargeForAString() throws Exception {
+    when(rs.getNClob("column")).thenReturn(nclob);
+    // (int) 4294967306L is 10, the length the unchecked cast used to pass to the driver
+    when(nclob.length()).thenReturn(4294967306L);
+    ResultMapException e = assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
+    assertInstanceOf(TypeException.class, e.getCause());
+    verify(nclob, never()).getSubString(ArgumentMatchers.anyLong(), ArgumentMatchers.anyInt());
   }
 
 }
