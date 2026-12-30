@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -123,6 +123,7 @@ public class Configuration {
   protected boolean nullableOnForEach;
   protected boolean argNameBasedConstructorAutoMapping;
   protected boolean strictResultMapCollectionTypeCheck;
+  protected boolean ignoreParameterMetaData;
 
   protected String logPrefix;
   protected Class<? extends Log> logImpl;
@@ -373,6 +374,19 @@ public class Configuration {
    */
   public void setStrictResultMapCollectionTypeCheck(boolean strictResultMapCollectionTypeCheck) {
     this.strictResultMapCollectionTypeCheck = strictResultMapCollectionTypeCheck;
+}
+
+/**   * @since 3.6.1
+   */
+  public boolean isIgnoreParameterMetaData() {
+    return ignoreParameterMetaData;
+  }
+
+  /**
+   * @since 3.6.1
+   */
+  public void setIgnoreParameterMetaData(boolean ignoreParameterMetaData) {
+    this.ignoreParameterMetaData = ignoreParameterMetaData;
   }
 
   public String getDatabaseId() {

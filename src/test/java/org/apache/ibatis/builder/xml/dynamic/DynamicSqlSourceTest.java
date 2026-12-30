@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -39,6 +39,7 @@ import org.apache.ibatis.scripting.xmltags.SetSqlNode;
 import org.apache.ibatis.scripting.xmltags.SqlNode;
 import org.apache.ibatis.scripting.xmltags.StaticTextSqlNode;
 import org.apache.ibatis.scripting.xmltags.TextSqlNode;
+import org.apache.ibatis.scripting.xmltags.VarDeclSqlNode;
 import org.apache.ibatis.scripting.xmltags.WhereSqlNode;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -356,6 +357,33 @@ class DynamicSqlSourceTest extends BaseDataTest {
     assertEquals(2, boundSql.getParameterMappings().size());
     assertEquals("b.id", boundSql.getParameterMappings().get(0).getProperty());
     assertEquals("b.id", boundSql.getParameterMappings().get(1).getProperty());
+  }
+
+  @Test
+  void shouldPropagateBindFromWhereSqlNode() {
+    DynamicSqlSource source = new DynamicSqlSource(new Configuration(),
+        mixedContents(
+            new WhereSqlNode(new Configuration(),
+                mixedContents(new VarDeclSqlNode("orderColumn", "'created_at'"),
+                    new TextSqlNode("and id = #{id} and ${orderColumn} is not null"))),
+            new TextSqlNode("ORDER BY ${orderColumn}")));
+    BoundSql boundSql = source.getBoundSql(Map.of("id", 1));
+    assertEquals("WHERE  id = ? and created_at is not null ORDER BY created_at", boundSql.getSql());
+  }
+
+  @Test
+  void shouldPropagateBindFromForEachSqlNodeWithoutLeakingLoopVariables() {
+    DynamicSqlSource source = new DynamicSqlSource(new Configuration(),
+        mixedContents(
+            new ForEachSqlNode(new Configuration(),
+                mixedContents(new VarDeclSqlNode("x", "(x == null ? '' : x) + item"),
+                    new TextSqlNode("[${index}:${item}]")),
+                "values", null, "index", "item", "(", ")", ","),
+            new TextSqlNode("x = ${x}")));
+    BoundSql boundSql = source.getBoundSql(Map.of("values", List.of("a", "b", "c")));
+    assertEquals("(  [0:a] , [1:b] , [2:c] ) x = abc", boundSql.getSql());
+    Assertions.assertFalse(boundSql.hasAdditionalParameter("item"));
+    Assertions.assertFalse(boundSql.hasAdditionalParameter("index"));
   }
 
   private DynamicSqlSource createDynamicSqlSource(SqlNode... contents) throws IOException, SQLException {

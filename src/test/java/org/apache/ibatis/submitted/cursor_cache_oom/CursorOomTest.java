@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -93,7 +93,7 @@ class CursorOomTest {
       List<Cursor<?>> cursorList = getCursors(sqlSession);
 
       // expect that either reference to the cursor itselfis gone or cursor does not contains all the fetched data
-      // the most preferrable way will be not to cache data, when the row is already processed (see commented
+      // the most preferable way will be not to cache data, when the row is already processed (see commented
       // line above)
       Assertions
           .assertTrue(cursorList.isEmpty() || getNestedResultObjects((Cursor<User>) cursorList.get(0)).size() <= 2);

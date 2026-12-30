@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.AssertionsForClassTypes.tuple;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
+import java.lang.reflect.Constructor;
 import java.sql.CallableStatement;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -28,11 +29,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import net.bytebuddy.ByteBuddy;
+import net.bytebuddy.description.modifier.SyntheticState;
+import net.bytebuddy.description.modifier.Visibility;
+import net.bytebuddy.dynamic.scaffold.subclass.ConstructorStrategy;
+import net.bytebuddy.implementation.MethodCall;
+
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.mapping.ResultMapping;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.type.BaseTypeHandler;
 import org.apache.ibatis.type.JdbcType;
+import org.apache.ibatis.type.UnknownTypeHandler;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -177,6 +185,22 @@ class ResultMappingConstructorResolverTest {
   }
 
   @Test
+  void testResolvesTypesFromTheOnlyNonSyntheticConstructorWhenCompilerAddedASyntheticOne() throws Exception {
+    Class<?> resultType = defineTypeWithDeclaredAndSyntheticConstructorOfSameArity();
+    assertThat(resultType.getDeclaredConstructors()).anyMatch(Constructor::isSynthetic);
+    ResultMapping mappingA = createConstructorMappingFor(Object.class, null, "a");
+    ResultMapping mappingB = createConstructorMappingFor(Object.class, null, "b");
+    ResultMapping mappingC = createConstructorMappingFor(Object.class, null, "c");
+
+    final ResultMappingConstructorResolver resolver = createResolverFor(resultType, TEST_ID, mappingA, mappingB,
+        mappingC);
+    final List<ResultMapping> mappingList = resolver.resolveWithConstructor();
+
+    assertThat(mappingList).extracting(ResultMapping::getJavaType).containsExactly(long.class, String.class,
+        String.class);
+  }
+
+  @Test
   void testThrowExceptionWithPartialPropertyNameSpecified() {
     ResultMapping mappingA = createConstructorMappingFor(Object.class, "a", "a");
     ResultMapping mappingB = createConstructorMappingFor(Object.class, null, "b");
@@ -229,6 +253,17 @@ class ResultMappingConstructorResolverTest {
     final List<ResultMapping> mappingList = resolver.resolveWithConstructor();
 
     assertThat(mappingList.get(2).getTypeHandler().getClass()).isEqualTo(MyTypeHandler.class);
+  }
+
+  @Test
+  void resetsUnknownTypeHandlerSubclassAfterAutoType() {
+    ResultMapping mapping = new ResultMapping.Builder(configuration, "type", "type", Object.class)
+        .typeHandler(new MyUnknownTypeHandler(configuration)).build();
+
+    final ResultMappingConstructorResolver resolver = createResolverFor(ResultType.class, TEST_ID, mapping);
+    final List<ResultMapping> mappingList = resolver.resolveWithConstructor();
+
+    assertThat(mappingList.get(0).getTypeHandler()).isNull();
   }
 
   @Nested
@@ -292,6 +327,19 @@ class ResultMappingConstructorResolverTest {
         resultType, identifier);
   }
 
+  // ByteBuddy builds the synthetic constructor so the fixture does not depend on compiler behavior.
+  private static Class<?> defineTypeWithDeclaredAndSyntheticConstructorOfSameArity() throws Exception {
+    return new ByteBuddy().subclass(Object.class, ConstructorStrategy.Default.NO_CONSTRUCTORS)
+        .defineConstructor(Visibility.PRIVATE).withParameters(long.class, String.class)
+        .intercept(MethodCall.invoke(Object.class.getConstructor())).defineConstructor(Visibility.PUBLIC)
+        .withParameters(long.class, String.class, String.class)
+        .intercept(MethodCall.invoke(Object.class.getConstructor()))
+        .defineConstructor(Visibility.PUBLIC, SyntheticState.SYNTHETIC)
+        .withParameters(long.class, String.class, Object.class)
+        .intercept(MethodCall.invoke(Object.class.getConstructor())).make()
+        .load(ResultMappingConstructorResolverTest.class.getClassLoader()).getLoaded();
+  }
+
   private ResultMapping createConstructorMappingFor(Class<?> javaType, String property, String column) {
     return new ResultMapping.Builder(configuration, property, column, javaType).build();
   }
@@ -348,5 +396,12 @@ class MyTypeHandler extends BaseTypeHandler<List<?>> {
   @Override
   public List<?> getNullableResult(CallableStatement cs, int columnIndex) throws SQLException {
     return List.of();
+  }
+}
+
+class MyUnknownTypeHandler extends UnknownTypeHandler {
+
+  MyUnknownTypeHandler(Configuration configuration) {
+    super(configuration);
   }
 }

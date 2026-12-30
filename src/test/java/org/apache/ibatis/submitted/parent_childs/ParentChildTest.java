@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -55,7 +55,7 @@ class ParentChildTest {
       Assertions.assertEquals(2, firstParent.getChilds().size());
       Parent secondParent = parents.get(1);
       Assertions.assertEquals("Juan", secondParent.getName());
-      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is inyected
+      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is injected
     }
   }
 
@@ -71,7 +71,7 @@ class ParentChildTest {
       Assertions.assertEquals(2, firstParent.getChilds().size());
       Parent secondParent = parents.get(1);
       Assertions.assertEquals("Juan", secondParent.getName());
-      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is inyected
+      Assertions.assertEquals(0, secondParent.getChilds().size()); // note an empty list is injected
     }
   }
 

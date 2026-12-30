@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -163,7 +163,9 @@ public class ResultMappingConstructorResolver {
   }
 
   List<ConstructorMetaInfo> retrieveConstructorCandidates(int withLength) {
-    return Arrays.stream(resultType.getDeclaredConstructors())
+    // Compiler-generated constructors must not compete with source ones.
+    // Kotlin adds one with mask and marker parameters for default arguments.
+    return Arrays.stream(resultType.getDeclaredConstructors()).filter(constructor -> !constructor.isSynthetic())
         .filter(constructor -> constructor.getParameterTypes().length == withLength).map(ConstructorMetaInfo::new)
         .collect(Collectors.toList());
   }
@@ -256,7 +258,7 @@ public class ResultMappingConstructorResolver {
 
       final TypeHandler<?> originalTypeHandler = originalMapping.getTypeHandler();
       final TypeHandler<?> typeHandler = originalTypeHandler == null
-          || originalTypeHandler.getClass().isAssignableFrom(UnknownTypeHandler.class) ? null : originalTypeHandler;
+          || originalTypeHandler instanceof UnknownTypeHandler ? null : originalTypeHandler;
 
       // given that we selected a new java type, overwrite the currently
       // selected type handler so it can get retrieved again from the registry

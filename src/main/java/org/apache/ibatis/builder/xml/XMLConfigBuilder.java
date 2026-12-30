@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -294,6 +294,7 @@ public class XMLConfigBuilder extends BaseBuilder {
     configuration.setNullableOnForEach(booleanValueOf(props.getProperty("nullableOnForEach"), false));
     configuration.setStrictResultMapCollectionTypeCheck(
         booleanValueOf(props.getProperty("strictResultMapCollectionTypeCheck"), false));
+    configuration.setIgnoreParameterMetaData(booleanValueOf(props.getProperty("ignoreParameterMetaData"), false));
   }
 
   private void environmentsElement(XNode context) throws Exception {
