@@ -410,6 +410,38 @@ class TypeHandlerRegistryTest {
         "TypeHandler for enum constant with abstract body must resolve to the base enum handler");
   }
 
+  /**
+   * Looking up a constant by its runtime class must not replace the enum's registered handlers (#4007).
+   */
+  @Test
+  void shouldPreserveRegisteredHandlersForEnumConstantWithAbstractBody() {
+    // 1. Register a fallback and a JDBC-specific override for the same enum.
+    TypeHandler<?> customHandler = new NoopTypeHandler<EnumWithAbstractMethod>();
+    TypeHandler<?> varcharHandler = new NoopTypeHandler<EnumWithAbstractMethod>();
+    typeHandlerRegistry.register(EnumWithAbstractMethod.class, customHandler);
+    typeHandlerRegistry.register((Type) EnumWithAbstractMethod.class, JdbcType.VARCHAR, varcharHandler);
+
+    // 2. Resolve a map value by runtime class, then a bean property by declared type.
+    Class<?> constantClass = EnumWithAbstractMethod.CONSTANT_A.getClass();
+    assertSame(customHandler, typeHandlerRegistry.getTypeHandler(constantClass));
+    assertSame(customHandler, typeHandlerRegistry.getTypeHandler(EnumWithAbstractMethod.class));
+    assertSame(varcharHandler, typeHandlerRegistry.getTypeHandler(constantClass, JdbcType.VARCHAR));
+  }
+
+  /**
+   * A handler registered by class needs the declaring enum, not the constant subclass, in its constructor.
+   */
+  @Test
+  void shouldConstructHandlerForDeclaringEnumOfConstant() {
+    // 1. Defer construction until the first lookup.
+    typeHandlerRegistry.register(EnumWithAbstractMethod.class, EnumOrdinalTypeHandler.class);
+
+    // 2. Start with the constant so the enum handler is not already cached.
+    TypeHandler<?> constantHandler = typeHandlerRegistry.getTypeHandler(EnumWithAbstractMethod.CONSTANT_A.getClass());
+    assertSame(EnumOrdinalTypeHandler.class, constantHandler.getClass());
+    assertSame(constantHandler, typeHandlerRegistry.getTypeHandler(EnumWithAbstractMethod.class));
+  }
+
   public static class TestHandlerBase<E> implements TypeHandler<E> {
     // @formatter:off
     public void setParameter(PreparedStatement ps, int i, E parameter, JdbcType jdbcType) throws SQLException {}

@@ -284,6 +284,15 @@ public final class TypeHandlerRegistry {
   }
 
   private TypeHandler<?> getSmartHandler(Type type, JdbcType jdbcType) {
+    if (type instanceof Class) {
+      // A constant with a class body is a subclass of its declaring enum, even when it is not anonymous.
+      Class<?> superclass = ((Class<?>) type).getSuperclass();
+      if (superclass != null && superclass.isEnum() && !smartHandlers.containsKey(type)) {
+        // WHY: Constructing a handler for the constant would bypass the enum's registered handler (#4007).
+        return getTypeHandler(superclass, jdbcType);
+      }
+    }
+
     Constructor<?> candidate = null;
 
     for (Entry<Type, Constructor<?>> entry : smartHandlers.entrySet()) {
@@ -308,14 +317,10 @@ public final class TypeHandlerRegistry {
     }
 
     if (candidate == null) {
-      if (type instanceof Class) {
-        Class<?> clazz = (Class<?>) type;
-        if (Enum.class.isAssignableFrom(clazz)) {
-          Class<?> enumClass = (clazz.isAnonymousClass() || !clazz.isEnum()) ? clazz.getSuperclass() : clazz;
-          TypeHandler<?> enumHandler = getInstance(enumClass, defaultEnumTypeHandler);
-          register(new Type[] { enumClass }, new JdbcType[] { jdbcType }, enumHandler);
-          return enumHandler;
-        }
+      if (type instanceof Class && ((Class<?>) type).isEnum()) {
+        TypeHandler<?> enumHandler = getInstance(type, defaultEnumTypeHandler);
+        register(type, jdbcType, enumHandler);
+        return enumHandler;
       }
       return null;
     }
