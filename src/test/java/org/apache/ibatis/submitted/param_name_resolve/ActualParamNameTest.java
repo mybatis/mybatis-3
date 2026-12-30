@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -18,10 +18,16 @@ package org.apache.ibatis.submitted.param_name_resolve;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.Reader;
+import java.sql.CallableStatement;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.io.Resources;
 import org.apache.ibatis.jdbc.ScriptRunner;
@@ -29,6 +35,8 @@ import org.apache.ibatis.session.RowBounds;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.apache.ibatis.session.SqlSessionFactoryBuilder;
+import org.apache.ibatis.type.BaseTypeHandler;
+import org.apache.ibatis.type.JdbcType;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -95,6 +103,53 @@ class ActualParamNameTest {
         long count = mapper.getUserCountUsingArrayWithAliasArray(1, 2);
         assertEquals(2, count);
       }
+    }
+  }
+
+  @Test
+  void wildcardAndGenericArrayParameters() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      Mapper mapper = sqlSession.getMapper(Mapper.class);
+      assertEquals(1, mapper.getUserCountUsingWildcardList(List.of(1), "User1"));
+      assertEquals(1, mapper.getUserCountUsingWildcardMap(Map.of("id", new User(2)), "User2"));
+      @SuppressWarnings("unchecked")
+      List<Integer>[] ids = new List[] { List.of(3) };
+      assertEquals(1, mapper.getUserCountUsingGenericArray(ids, "User3"));
+    }
+  }
+
+  public static class User {
+    private final Integer id;
+
+    User(Integer id) {
+      this.id = id;
+    }
+
+    public Integer getId() {
+      return id;
+    }
+  }
+
+  public static class FirstIdTypeHandler extends BaseTypeHandler<List<Integer>[]> {
+    @Override
+    public void setNonNullParameter(PreparedStatement ps, int i, List<Integer>[] parameter, JdbcType jdbcType)
+        throws SQLException {
+      ps.setInt(i, parameter[0].get(0));
+    }
+
+    @Override
+    public List<Integer>[] getNullableResult(ResultSet rs, String columnName) {
+      return null;
+    }
+
+    @Override
+    public List<Integer>[] getNullableResult(ResultSet rs, int columnIndex) {
+      return null;
+    }
+
+    @Override
+    public List<Integer>[] getNullableResult(CallableStatement cs, int columnIndex) {
+      return null;
     }
   }
 
@@ -170,6 +225,21 @@ class ActualParamNameTest {
       })
     // @formatter:on
     Long getUserCountUsingList_RowBounds(RowBounds rowBounds, List<Integer> ids);
+
+    @Select("select count(*) from users where id = #{ids[0]} and name = #{name}")
+    long getUserCountUsingWildcardList(@Param("ids") List<? extends Number> ids, @Param("name") String name);
+
+    @Select("select count(*) from users where id = #{users[id].id} and name = #{name}")
+    long getUserCountUsingWildcardMap(@Param("users") Map<String, ? extends User> users, @Param("name") String name);
+
+    // @formatter:off
+    @Select({
+        "select count(*) from users where id = #{ids,typeHandler=",
+        "org.apache.ibatis.submitted.param_name_resolve.ActualParamNameTest$FirstIdTypeHandler",
+        "} and name = #{name}"
+      })
+    // @formatter:on
+    long getUserCountUsingGenericArray(@Param("ids") List<Integer>[] ids, @Param("name") String name);
   }
 
 }

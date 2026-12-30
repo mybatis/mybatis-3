@@ -37,6 +37,8 @@ class ParamNameResolverTest {
     void m4(@Param("m") Map<String, Integer> m) {}
     void m5(RowBounds rowBounds, List<String> p) {}
     void m6(@Param("a") Integer a, RowBounds rowBounds, @Param("b") String b) {}
+    void m7(List<? extends Number> p, Map<String, ? extends Number> m, List<? super Integer> s) {}
+    void m8(List<String>[] p) {}
   }
   // @formatter:on
 
@@ -97,5 +99,23 @@ class ParamNameResolverTest {
     ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
     assertEquals(Integer.class, resolver.getType("param1"));
     assertEquals(String.class, resolver.getType("param2"));
+  }
+
+  @Test
+  void testGetTypeWildcard() throws Exception {
+    Class<?> clazz = A.class;
+    Method method = clazz.getDeclaredMethod("m7", List.class, Map.class, List.class);
+    ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
+    assertEquals(Number.class, resolver.getType("param1[0]"));
+    assertEquals(Number.class, resolver.getType("param2[key]"));
+    assertEquals(Object.class, resolver.getType("param3[0]"));
+  }
+
+  @Test
+  void testGetTypeGenericArray() throws Exception {
+    Class<?> clazz = A.class;
+    Method method = clazz.getDeclaredMethod("m8", List[].class);
+    ParamNameResolver resolver = new ParamNameResolver(new Configuration(), method, clazz);
+    assertEquals(List.class, ((ParameterizedType) resolver.getType("param1[0]")).getRawType());
   }
 }
