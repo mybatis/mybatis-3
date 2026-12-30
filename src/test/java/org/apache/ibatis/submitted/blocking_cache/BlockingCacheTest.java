@@ -89,6 +89,23 @@ class BlockingCacheTest {
   }
 
   @Test
+  void ensureLockIsReleasedWhenAFlushedKeyIsReadAgain() {
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      sqlSession.getMapper(PersonMapper.class).findAll();
+      sqlSession.commit();
+    }
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      PersonMapper mapper = sqlSession.getMapper(PersonMapper.class);
+      mapper.delete(-1);
+      mapper.findAll();
+      sqlSession.commit();
+    }
+    try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
+      Assertions.assertThat(sqlSession.getMapper(PersonMapper.class).findAll()).hasSize(2);
+    }
+  }
+
+  @Test
   void ensureLockIsReleasedOnRollback() {
     try (SqlSession sqlSession = sqlSessionFactory.openSession()) {
       PersonMapper mapper = sqlSession.getMapper(PersonMapper.class);
