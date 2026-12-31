@@ -53,10 +53,13 @@ public class BlobByteObjectArrayTypeHandler extends BaseTypeHandler<Byte[]> {
   }
 
   private Byte[] getBytes(Blob blob) throws SQLException {
-    Byte[] returnValue = null;
-    if (blob != null) {
-      returnValue = ByteArrayUtils.convertToObjectArray(blob.getBytes(1, (int) blob.length()));
+    if (blob == null) {
+      return null;
     }
-    return returnValue;
+    long length = blob.length();
+    if (length > Integer.MAX_VALUE) {
+      throw new TypeException("The BLOB is " + length + " bytes long and does not fit in a Byte[].");
+    }
+    return ByteArrayUtils.convertToObjectArray(blob.getBytes(1, (int) length));
   }
 }
