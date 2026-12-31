@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.NotSerializableException;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -197,6 +198,22 @@ public abstract class SerializableProxyTest {
     }
   }
 
+  @Test
+  void shouldSerializeAProxyAfterAFailedSerialization() throws Exception {
+    ResultLoaderMap failingLoader = new ResultLoaderMap();
+    failingLoader.addLoader("id", null, null);
+    Object failing = proxyFactory.createProxy(new AuthorWithNonSerializableProperty(), failingLoader,
+        new Configuration(), new DefaultObjectFactory(), new ArrayList<>(), new ArrayList<>());
+    assertThrows(NotSerializableException.class, () -> serialize((Serializable) failing));
+
+    ResultLoaderMap loader = new ResultLoaderMap();
+    loader.addLoader("id", null, null);
+    Object proxy = proxyFactory.createProxy(author, loader, new Configuration(), new DefaultObjectFactory(),
+        new ArrayList<>(), new ArrayList<>());
+    Author author2 = (Author) deserialize(serialize((Serializable) proxy));
+    assertEquals(author.getUsername(), author2.getUsername());
+  }
+
   byte[] serialize(Serializable value) throws Exception {
     try (ByteArrayOutputStream bos = new ByteArrayOutputStream();
         ObjectOutputStream oos = new ObjectOutputStream(bos)) {
@@ -225,6 +242,19 @@ public abstract class SerializableProxyTest {
 
     Object writeReplace() throws ObjectStreamException {
       return this;
+    }
+  }
+
+  public static class AuthorWithNonSerializableProperty extends Author {
+
+    private Object lock = new Object();
+
+    public Object getLock() {
+      return lock;
+    }
+
+    public void setLock(Object lock) {
+      this.lock = lock;
     }
   }
 
