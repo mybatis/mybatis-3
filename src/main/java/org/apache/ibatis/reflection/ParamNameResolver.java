@@ -20,6 +20,7 @@ import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -219,14 +220,21 @@ public class ParamNameResolver {
         Class<?> rawType = (Class<?>) parameterizedType.getRawType();
         if (Map.class.isAssignableFrom(rawType) && typeArgs.length > 1) {
           // Indexed access on a map refers to a value, not a key.
-          return typeArgs[1];
+          return resolveWildcard(typeArgs[1]);
         }
-        return typeArgs[0];
+        return resolveWildcard(typeArgs[0]);
+      } else if (type instanceof GenericArrayType) {
+        return ((GenericArrayType) type).getGenericComponentType();
       } else if (type instanceof Class && ((Class<?>) type).isArray()) {
         return ((Class<?>) type).getComponentType();
       }
     }
     return type;
+  }
+
+  private static Type resolveWildcard(Type type) {
+    // An element of List<? extends Foo> is a Foo.
+    return type instanceof WildcardType ? ((WildcardType) type).getUpperBounds()[0] : type;
   }
 
   /**

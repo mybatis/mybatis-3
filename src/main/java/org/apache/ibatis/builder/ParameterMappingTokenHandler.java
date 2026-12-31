@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2025 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -156,10 +156,9 @@ public class ParameterMappingTokenHandler extends BaseBuilder implements TokenHa
     if (paramNameResolver != null && ParamMap.class.equals(parameterType)) {
       Type actualParamType = paramNameResolver.getType(property);
       if (actualParamType instanceof Type) {
-        MetaClass metaClass = MetaClass.forClass(actualParamType, configuration.getReflectorFactory());
-        String multiParamsPropertyName;
         if (propertyTokenizer.hasNext()) {
-          multiParamsPropertyName = propertyTokenizer.getChildren();
+          MetaClass metaClass = MetaClass.forClass(actualParamType, configuration.getReflectorFactory());
+          String multiParamsPropertyName = propertyTokenizer.getChildren();
           if (metaClass.hasGetter(multiParamsPropertyName)) {
             Entry<Type, Class<?>> getterType = metaClass.getGenericGetterType(multiParamsPropertyName);
             genericType = getterType.getKey();
