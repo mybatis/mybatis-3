@@ -83,4 +83,24 @@ class PropertyTokenizerTest {
   void shouldThrowExceptionForUnclosedBracket() {
     assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> new PropertyTokenizer("foo[bar"));
   }
+
+  @Test
+  void shouldThrowExceptionForUnclosedBracketWithChildren() {
+    assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> new PropertyTokenizer("foo[bar.baz"));
+    assertThatExceptionOfType(IllegalArgumentException.class).isThrownBy(() -> new PropertyTokenizer("foo[.baz"));
+  }
+
+  @Test
+  void shouldThrowExceptionForTrailingCharactersAfterIndexWithChildren() {
+    assertThatExceptionOfType(IllegalArgumentException.class)
+        .isThrownBy(() -> new PropertyTokenizer("foo[bar]extra.baz"));
+  }
+
+  @Test
+  void shouldParseIndexedPropertyWithChildren() {
+    PropertyTokenizer tokenizer = new PropertyTokenizer("array[0].id");
+    assertEquals("array", tokenizer.getName());
+    assertEquals("0", tokenizer.getIndex());
+    assertEquals("id", tokenizer.getChildren());
+  }
 }
