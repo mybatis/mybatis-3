@@ -248,6 +248,8 @@ There are many built-in type aliases for common Java types. They are all case in
 | collection                | Collection   |
 | iterator                  | Iterator     |
 
+For arrays, the leading underscore distinguishes primitive elements from boxed elements. For example, `_int[]` maps to `int[]`, while `int[]` maps to `Integer[]`. Use `_byte[]` for `byte[]` and `byte[]` for `Byte[]`.
+
 
 ### typeHandlers
 

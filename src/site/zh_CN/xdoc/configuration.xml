@@ -1014,6 +1014,7 @@ public class Author {
             </tr>
           </tbody>
         </table>
+        <p>数组别名也用前导下划线区分基本类型和包装类型。例如，<code>_int[]</code> 对应 <code>int[]</code>，而 <code>int[]</code> 对应 <code>Integer[]</code>。同理，<code>_byte[]</code> 对应 <code>byte[]</code>，<code>byte[]</code> 对应 <code>Byte[]</code>。</p>
       </subsection>
       <subsection name="类型处理器（typeHandlers）">
         <p><a id="typeHandlers"></a></p>
