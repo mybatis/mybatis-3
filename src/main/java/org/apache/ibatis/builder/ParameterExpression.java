@@ -41,6 +41,9 @@ public class ParameterExpression extends HashMap<String, String> {
 
   private void parse(String expression) {
     int p = skipWS(expression, 0);
+    if (p >= expression.length()) {
+      throw new BuilderException("Parsing error in {" + expression + "} in position " + p);
+    }
     if (expression.charAt(p) == '(') {
       expression(expression, p + 1);
     } else {
@@ -133,10 +136,10 @@ public class ParameterExpression extends HashMap<String, String> {
   }
 
   private String trimmedStr(String str, int start, int end) {
-    while (str.charAt(start) <= 0x20) {
+    while (start < end && str.charAt(start) <= 0x20) {
       start++;
     }
-    while (str.charAt(end - 1) <= 0x20) {
+    while (end > start && str.charAt(end - 1) <= 0x20) {
       end--;
     }
     return start >= end ? "" : str.substring(start, end);
