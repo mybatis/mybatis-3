@@ -292,6 +292,8 @@ public class XMLConfigBuilder extends BaseBuilder {
         booleanValueOf(props.getProperty("argNameBasedConstructorAutoMapping"), false));
     configuration.setDefaultSqlProviderType(resolveClass(props.getProperty("defaultSqlProviderType")));
     configuration.setNullableOnForEach(booleanValueOf(props.getProperty("nullableOnForEach"), false));
+    configuration.setStrictResultMapCollectionTypeCheck(
+        booleanValueOf(props.getProperty("strictResultMapCollectionTypeCheck"), false));
     configuration.setIgnoreParameterMetaData(booleanValueOf(props.getProperty("ignoreParameterMetaData"), false));
   }
 
