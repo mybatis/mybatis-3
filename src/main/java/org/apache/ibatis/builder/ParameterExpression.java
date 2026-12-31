@@ -50,14 +50,17 @@ public class ParameterExpression extends HashMap<String, String> {
 
   private void expression(String expression, int left) {
     int match = 1;
-    int right = left + 1;
-    while (match > 0) {
+    int right = left;
+    while (match > 0 && right < expression.length()) {
       if (expression.charAt(right) == ')') {
         match--;
       } else if (expression.charAt(right) == '(') {
         match++;
       }
       right++;
+    }
+    if (match > 0) {
+      throw new BuilderException("Parsing error in {" + expression + "} in position " + (left - 1));
     }
     put("expression", expression.substring(left, right - 1));
     jdbcTypeOpt(expression, right);

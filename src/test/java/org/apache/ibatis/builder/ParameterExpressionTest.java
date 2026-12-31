@@ -61,6 +61,21 @@ class ParameterExpressionTest {
   }
 
   @Test
+  void nestedParenthesizedExpressionWithJdbcType() {
+    Map<String, String> result = new ParameterExpression("((a + b) * c):INTEGER");
+    Assertions.assertEquals(2, result.size());
+    Assertions.assertEquals("(a + b) * c", result.get("expression"));
+    Assertions.assertEquals("INTEGER", result.get("jdbcType"));
+  }
+
+  @Test
+  void emptyAndUnclosedExpression() {
+    Map<String, String> empty = new ParameterExpression("()");
+    Assertions.assertEquals("", empty.get("expression"));
+    Assertions.assertThrows(BuilderException.class, () -> new ParameterExpression("(a"));
+  }
+
+  @Test
   void simplePropertyWithOneAttribute() {
     Map<String, String> result = new ParameterExpression("id,name=value");
     Assertions.assertEquals(2, result.size());
