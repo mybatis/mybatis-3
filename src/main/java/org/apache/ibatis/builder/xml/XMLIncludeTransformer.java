@@ -15,6 +15,8 @@
  */
 package org.apache.ibatis.builder.xml;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -47,7 +49,7 @@ public class XMLIncludeTransformer {
     Properties variablesContext = new Properties();
     Properties configurationVariables = configuration.getVariables();
     Optional.ofNullable(configurationVariables).ifPresent(variablesContext::putAll);
-    applyIncludes(source, variablesContext, false);
+    applyIncludes(source, variablesContext, false, new ArrayDeque<>());
   }
 
   /**
@@ -58,11 +60,22 @@ public class XMLIncludeTransformer {
    * @param variablesContext
    *          Current context for static variables with values
    */
-  private void applyIncludes(Node source, final Properties variablesContext, boolean included) {
+  private void applyIncludes(Node source, final Properties variablesContext, boolean included,
+      Deque<String> includeStack) {
     if ("include".equals(source.getNodeName())) {
-      Node toInclude = findSqlFragment(getStringAttribute(source, "refid"), variablesContext);
+      String refid = resolveRefid(getStringAttribute(source, "refid"), variablesContext);
+      if (includeStack.contains(refid)) {
+        throw new BuilderException(
+            "Circular <include> reference detected: " + String.join(" -> ", includeStack) + " -> " + refid);
+      }
+      Node toInclude = findSqlFragment(refid);
       Properties toIncludeContext = getVariablesContext(source, variablesContext);
-      applyIncludes(toInclude, toIncludeContext, true);
+      includeStack.addLast(refid);
+      try {
+        applyIncludes(toInclude, toIncludeContext, true, includeStack);
+      } finally {
+        includeStack.removeLast();
+      }
       if (toInclude.getOwnerDocument() != source.getOwnerDocument()) {
         toInclude = source.getOwnerDocument().importNode(toInclude, true);
       }
@@ -82,7 +95,7 @@ public class XMLIncludeTransformer {
       }
       NodeList children = source.getChildNodes();
       for (int i = 0; i < children.getLength(); i++) {
-        applyIncludes(children.item(i), variablesContext, included);
+        applyIncludes(children.item(i), variablesContext, included, includeStack);
       }
     } else if (included && (source.getNodeType() == Node.TEXT_NODE || source.getNodeType() == Node.CDATA_SECTION_NODE)
         && !variablesContext.isEmpty()) {
@@ -91,9 +104,12 @@ public class XMLIncludeTransformer {
     }
   }
 
-  private Node findSqlFragment(String refid, Properties variables) {
+  private String resolveRefid(String refid, Properties variables) {
     refid = PropertyParser.parse(refid, variables);
-    refid = builderAssistant.applyCurrentNamespace(refid, true);
+    return builderAssistant.applyCurrentNamespace(refid, true);
+  }
+
+  private Node findSqlFragment(String refid) {
     try {
       XNode nodeToInclude = configuration.getSqlFragments().get(refid);
       return nodeToInclude.getNode().cloneNode(true);
