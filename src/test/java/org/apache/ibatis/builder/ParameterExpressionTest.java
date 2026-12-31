@@ -146,6 +146,24 @@ class ParameterExpressionTest {
   }
 
   @Test
+  void shouldThrowForEmptyExpression() {
+    BuilderException e = Assertions.assertThrows(BuilderException.class, () -> new ParameterExpression(""));
+    Assertions.assertTrue(e.getMessage().contains("Parsing error in {} in position 0"));
+  }
+
+  @Test
+  void shouldThrowForBlankExpression() {
+    BuilderException e = Assertions.assertThrows(BuilderException.class, () -> new ParameterExpression("   "));
+    Assertions.assertTrue(e.getMessage().contains("Parsing error in {   } in position 3"));
+  }
+
+  @Test
+  void shouldAcceptEmptyAttributeValueAtEnd() {
+    Assertions.assertEquals("", new ParameterExpression("id,name=").get("name"));
+    Assertions.assertEquals("", new ParameterExpression("id,name= ").get("name"));
+  }
+
+  @Test
   void shouldThrowForEmptyPropertyName() {
     BuilderException e = Assertions.assertThrows(BuilderException.class, () -> new ParameterExpression(",foo=bar"));
     Assertions.assertTrue(e.getMessage().contains("Parsing error in {,foo=bar} in position 0"));
