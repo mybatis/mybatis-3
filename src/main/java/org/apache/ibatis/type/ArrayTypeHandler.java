@@ -1,5 +1,5 @@
 /*
- *    Copyright 2009-2024 the original author or authors.
+ *    Copyright 2009-2026 the original author or authors.
  *
  *    Licensed under the Apache License, Version 2.0 (the "License");
  *    you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import java.sql.CallableStatement;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -90,8 +91,15 @@ public class ArrayTypeHandler extends BaseTypeHandler<Object> {
       Class<?> componentType = parameter.getClass().getComponentType();
       String arrayTypeName = resolveTypeName(componentType);
       Array array = ps.getConnection().createArrayOf(arrayTypeName, (Object[]) parameter);
-      ps.setArray(i, array);
-      array.free();
+      try {
+        ps.setArray(i, array);
+      } catch (SQLException | RuntimeException | Error e) {
+        // The array was created here, so it must be freed even when binding it failed, including on Error.
+        freeAfterFailure(array, e);
+        throw e;
+      }
+      // Other cleanup failures still propagate after successful binding.
+      free(array);
     }
   }
 
@@ -118,9 +126,39 @@ public class ArrayTypeHandler extends BaseTypeHandler<Object> {
     if (array == null) {
       return null;
     }
-    Object result = array.getArray();
-    array.free();
+    Object result;
+    try {
+      result = array.getArray();
+    } catch (SQLException | RuntimeException | Error e) {
+      // The array is owned by this handler here, so it must be freed even on Error.
+      freeAfterFailure(array, e);
+      throw e;
+    }
+    // Other cleanup failures still propagate after successful extraction.
+    free(array);
     return result;
+  }
+
+  private static void free(Array array) throws SQLException {
+    try {
+      array.free();
+    } catch (SQLFeatureNotSupportedException ignored) {
+      // Some JDBC drivers do not support freeing arrays.
+    }
+  }
+
+  /**
+   * Frees an array after a failure without hiding that failure. Unsupported cleanup is ignored; other cleanup failures
+   * are reported as suppressed unless they are the failure that triggered the cleanup.
+   */
+  private static void freeAfterFailure(Array array, Throwable failure) {
+    try {
+      free(array);
+    } catch (SQLException | RuntimeException | Error e) {
+      if (e != failure) {
+        failure.addSuppressed(e);
+      }
+    }
   }
 
 }
