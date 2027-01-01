@@ -104,6 +104,23 @@ public class ClassLoaderWrapper {
   }
 
   /**
+   * Find a class on the classpath, optionally without initializing it (or die trying)
+   *
+   * @param name
+   *          - the class to look for
+   * @param initialize
+   *          - whether the class must be initialized
+   *
+   * @return - the class
+   *
+   * @throws ClassNotFoundException
+   *           Duh.
+   */
+  public Class<?> classForName(String name, boolean initialize) throws ClassNotFoundException {
+    return classForName(name, getClassLoaders(null), initialize);
+  }
+
+  /**
    * Find a class on the classpath, starting with a specific classloader (or die trying)
    *
    * @param name
@@ -206,6 +223,25 @@ public class ClassLoaderWrapper {
    *           - Remember the wisdom of Judge Smails: Well, the world needs ditch diggers, too.
    */
   Class<?> classForName(String name, ClassLoader[] classLoader) throws ClassNotFoundException {
+    return classForName(name, classLoader, true);
+  }
+
+  /**
+   * Attempt to load a class from a group of classloaders
+   *
+   * @param name
+   *          - the class to load
+   * @param classLoader
+   *          - the group of classloaders to examine
+   * @param initialize
+   *          - whether the class must be initialized
+   *
+   * @return the class
+   *
+   * @throws ClassNotFoundException
+   *           - Remember the wisdom of Judge Smails: Well, the world needs ditch diggers, too.
+   */
+  Class<?> classForName(String name, ClassLoader[] classLoader, boolean initialize) throws ClassNotFoundException {
 
     for (ClassLoader cl : classLoader) {
 
@@ -213,7 +249,7 @@ public class ClassLoaderWrapper {
 
         try {
 
-          return Class.forName(name, true, cl);
+          return Class.forName(name, initialize, cl);
 
         } catch (ClassNotFoundException e) {
           // we'll ignore this until all classloaders fail to locate the class
