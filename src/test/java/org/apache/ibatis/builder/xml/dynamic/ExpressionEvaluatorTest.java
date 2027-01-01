@@ -82,6 +82,24 @@ class ExpressionEvaluatorTest {
   }
 
   @Test
+  void shouldHandleNonFiniteNumbers() {
+    class Bean {
+      @SuppressWarnings("unused")
+      public double nan = Double.NaN;
+      @SuppressWarnings("unused")
+      public double inf = Double.POSITIVE_INFINITY;
+      @SuppressWarnings("unused")
+      public float negInf = Float.NEGATIVE_INFINITY;
+      @SuppressWarnings("unused")
+      public float zero = 0.0F;
+    }
+    assertTrue(evaluator.evaluateBoolean("nan", new Bean()));
+    assertTrue(evaluator.evaluateBoolean("inf", new Bean()));
+    assertTrue(evaluator.evaluateBoolean("negInf", new Bean()));
+    assertFalse(evaluator.evaluateBoolean("zero", new Bean()));
+  }
+
+  @Test
   void shouldIterateOverIterable() {
     final HashMap<String, String[]> parameterObject = new HashMap<>() {
       private static final long serialVersionUID = 1L;

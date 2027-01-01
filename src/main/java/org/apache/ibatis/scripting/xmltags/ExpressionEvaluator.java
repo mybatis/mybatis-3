@@ -36,6 +36,10 @@ public class ExpressionEvaluator {
       return (Boolean) value;
     }
     if (value instanceof Number) {
+      if (value instanceof Double || value instanceof Float) {
+        // BigDecimal cannot represent NaN or infinities; they are not zero.
+        return ((Number) value).doubleValue() != 0.0D;
+      }
       return new BigDecimal(String.valueOf(value)).compareTo(BigDecimal.ZERO) != 0;
     }
     return value != null;
