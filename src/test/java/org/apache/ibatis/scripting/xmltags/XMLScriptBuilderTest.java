@@ -43,6 +43,21 @@ class XMLScriptBuilderTest {
   }
 
   @Test
+  void shouldNotCrashWhenTrimPrefixAndSuffixOverridesOverlap() throws Exception {
+    // The single "," is removed by prefixOverrides; suffixOverrides must not
+    // then match the same character again and delete with a negative index.
+    String xml = """
+        <script>
+        select * from user
+        <trim prefixOverrides="," suffixOverrides=",">,</trim>
+        </script>
+        """;
+    SqlSource sqlSource = new XMLScriptBuilder(new Configuration(), new XPathParser(xml).evalNode("/script"))
+        .parseScriptNode();
+    assertThat(sqlSource.getBoundSql(1).getSql()).contains("select * from user");
+  }
+
+  @Test
   void shouldThrowIfUnknownElementFound() {
     String xml = """
         <script>

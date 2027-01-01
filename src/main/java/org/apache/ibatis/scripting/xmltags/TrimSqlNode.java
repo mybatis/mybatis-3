@@ -140,9 +140,15 @@ public class TrimSqlNode implements SqlNode {
         return;
       }
       suffixApplied = true;
+      // Recompute from the current buffer: applyPrefix may have removed part
+      // (or all) of the SQL that trimmedUppercaseSql was derived from, so
+      // matching a suffix override against the stale copy can compute a
+      // negative start index for delete() below.
+      String currentUppercaseSql = sql.toString().trim().toUpperCase(Locale.ENGLISH);
       if (suffixesToOverride != null) {
         suffixesToOverride.stream()
-            .filter(toRemove -> trimmedUppercaseSql.endsWith(toRemove) || trimmedUppercaseSql.endsWith(toRemove.trim()))
+            .filter(toRemove -> currentUppercaseSql.endsWith(toRemove)
+                || currentUppercaseSql.endsWith(toRemove.trim()))
             .findFirst().ifPresent(toRemove -> {
               int start = sql.length() - toRemove.trim().length();
               int end = sql.length();
