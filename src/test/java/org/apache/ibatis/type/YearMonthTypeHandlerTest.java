@@ -17,13 +17,17 @@ package org.apache.ibatis.type;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.YearMonth;
 
+import org.apache.ibatis.executor.result.ResultMapException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * @author Björn Raupach
@@ -83,6 +87,29 @@ class YearMonthTypeHandlerTest extends BaseTypeHandlerTest {
   public void shouldGetResultNullFromCallableStatement() throws Exception {
     assertNull(TYPE_HANDLER.getResult(cs, 1));
     verify(cs, never()).wasNull();
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = { -10000, 1, 9999, 10000, 999999999 })
+  void shouldReadStoredYearMonth(int year) throws Exception {
+    YearMonth value = YearMonth.of(year, 12);
+    TYPE_HANDLER.setParameter(ps, 1, value, null);
+    verify(ps).setString(1, value.toString());
+    when(rs.getString(1)).thenReturn(value.toString());
+    assertEquals(value, TYPE_HANDLER.getResult(rs, 1));
+  }
+
+  @Test
+  void shouldStillReadExplicitlySignedYear() throws Exception {
+    when(cs.getString(1)).thenReturn("+10000-01");
+    assertEquals(YearMonth.of(10000, 1), TYPE_HANDLER.getResult(cs, 1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = { "10000-13", "00001-01" })
+  void shouldRejectInvalidYearMonth(String value) throws Exception {
+    when(rs.getString("column")).thenReturn(value);
+    assertThrows(ResultMapException.class, () -> TYPE_HANDLER.getResult(rs, "column"));
   }
 
 }

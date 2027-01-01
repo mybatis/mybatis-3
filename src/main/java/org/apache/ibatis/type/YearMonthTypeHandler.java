@@ -54,7 +54,14 @@ public class YearMonthTypeHandler extends BaseTypeHandler<YearMonth> {
   }
 
   private YearMonth toYearMonth(String value) {
-    return value == null ? null : YearMonth.parse(value);
+    if (value == null) {
+      return null;
+    }
+    // YearMonth.toString() omits the sign that parse() requires for positive years above 9999.
+    if (value.length() > 7 && value.matches("[1-9][0-9]{4,8}-[0-9]{2}")) {
+      value = "+" + value;
+    }
+    return YearMonth.parse(value);
   }
 
 }
