@@ -186,6 +186,8 @@ Another common necessity for dynamic SQL is the need to iterate over a collectio
 </select>
 ```
 
+In this example, `nullable="true"` allows `list` to be `null`. An empty list is allowed regardless of the `nullable` setting. In either case, `foreach` emits no `IN` condition. With no other conditions, `where` emits nothing and the query returns all posts. If an empty or null list should match no posts, check the list before calling the mapper and return an empty result directly.
+
 The *foreach* element is very powerful, and allows you to specify a collection, declare item and index variables that can be used inside the body of the element. It also allows you to specify opening and closing strings, and add a separator to place in between iterations. The element is smart in that it won’t accidentally append extra separators.
 
 <span class="label important">NOTE</span> You can pass any Iterable object (for example List, Set, etc.), as well as any Map or Array object to foreach as collection parameter. When using an Iterable or Array, index will be the number of current iteration and value item will be the element retrieved in this iteration. When using a Map (or Collection of Map.Entry objects), index will be the key object and item will be the value object.
