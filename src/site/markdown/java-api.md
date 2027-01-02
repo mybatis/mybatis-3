@@ -140,22 +140,25 @@ Class classForName(String className)
 The final build method takes an instance of Configuration. The Configuration class contains everything you could possibly need to know about a SqlSessionFactory instance. The Configuration class is useful for introspecting on the configuration, including finding and manipulating SQL maps (not recommended once the application is accepting requests). The configuration class has every configuration switch that you've learned about already, only exposed as a Java API. Here's a simple example of how to create a Configuration instance manually and pass it to the build() method to create a SqlSessionFactory.
 
 ```java
-DataSource dataSource = BaseDataTest.createBlogDataSource();
-TransactionFactory transactionFactory = new JdbcTransactionFactory();
+SqlSessionFactory buildSqlSessionFactory(DataSource dataSource) {
+  TransactionFactory transactionFactory = new JdbcTransactionFactory();
 
-Environment environment = new Environment("development", transactionFactory, dataSource);
+  Environment environment = new Environment("development", transactionFactory, dataSource);
 
-Configuration configuration = new Configuration(environment);
-configuration.setLazyLoadingEnabled(true);
-configuration.getTypeAliasRegistry().registerAlias(Blog.class);
-configuration.getTypeAliasRegistry().registerAlias(Post.class);
-configuration.getTypeAliasRegistry().registerAlias(Author.class);
-configuration.addMapper(BoundBlogMapper.class);
-configuration.addMapper(BoundAuthorMapper.class);
+  Configuration configuration = new Configuration(environment);
+  configuration.setLazyLoadingEnabled(true);
+  configuration.getTypeAliasRegistry().registerAlias(Blog.class);
+  configuration.getTypeAliasRegistry().registerAlias(Post.class);
+  configuration.getTypeAliasRegistry().registerAlias(Author.class);
+  configuration.addMapper(BlogMapper.class);
+  configuration.addMapper(AuthorMapper.class);
 
-SqlSessionFactoryBuilder builder = new SqlSessionFactoryBuilder();
-SqlSessionFactory factory = builder.build(configuration);
+  SqlSessionFactoryBuilder builder = new SqlSessionFactoryBuilder();
+  return builder.build(configuration);
+}
 ```
+
+Your application supplies the `DataSource`, the model classes (`Blog`, `Post`, and `Author`), and the mapper interfaces (`BlogMapper` and `AuthorMapper`).
 
 Now you have a SqlSessionFactory that can be used to create SqlSession instances.
 
